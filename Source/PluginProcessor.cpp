@@ -33,7 +33,8 @@ class PluginProcessor final : public SingleComponentEffect {
     }
     tresult PLUGIN_API process(ProcessData &d) override {
         if (d.processContext && (d.processContext->state & ProcessContext::kTempoValid))
-            session.host = d.processContext->tempo;
+            if (const auto bpm = d.processContext->tempo; std::isfinite(bpm) && bpm >= 4 && bpm <= 999)
+                session.host = bpm;
         if (d.numSamples > 0 && d.numOutputs > 0 && d.outputs && d.outputs[0].numChannels > 0 &&
             d.symbolicSampleSize == kSample32 && d.outputs[0].channelBuffers32) {
             for (int c = 0; c < d.outputs[0].numChannels; ++c)

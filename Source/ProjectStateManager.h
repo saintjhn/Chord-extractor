@@ -43,7 +43,7 @@ inline bool restore(std::string text, Project &p, std::filesystem::path &path, b
         p.length > 86400 || p.key < -1 || p.key >= 24 || p.bpm < 0 || p.bpm > 999 || p.grid < 0 ||
         p.grid > 64 || p.octave < 1 || p.octave > 7 || abs(double(p.transpose)) > 48 || p.meter < 0 || p.meter > 32 || p.velocity < 1 ||
         p.velocity > 127 || p.from < 0 || p.to < 0 || p.to > p.length || p.from > p.length || (p.to > 0 && p.from >= p.to) ||
-        p.offset < 0 || p.offset > 2)
+        p.offset < 0 || p.offset > std::max(2.,p.length))
         return false;
     path = std::filesystem::u8path(file);
     p.chords.clear();

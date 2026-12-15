@@ -69,13 +69,19 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         std::function<void()> action;
     };
     std::vector<Button> buttons;
-    bool hasNotes() {
-        if (!midi(s.p, s.host).empty()) return true;
-        s.status = "No MIDI notes. Check Analyze, export range and Grid.";
-        return false;
+    static std::string bpmText(double bpm) {
+        const int tenth = int(std::round(bpm*10));
+        return std::to_string(tenth/10) + (tenth%10 ? "." + std::to_string(tenth%10) : "");
+    }
+    Bytes exportSnapshot() {
+        auto bytes = midi(s.p, s.host.load());
+        if (bytes.empty()) s.status = "No MIDI notes. Check Analyze, export range and Grid.";
+        return bytes;
     }
     void file(bool save) {
-        if (save && !hasNotes()) return;
+        // Freeze both timing and notes before entering the modal file picker.
+        const auto bytes = save ? exportSnapshot() : Bytes{};
+        if (save && bytes.empty()) return;
         wchar_t name[32768] = {};
         OPENFILENAMEW dialog{};
         dialog.lStructSize = sizeof(dialog);
@@ -87,15 +93,16 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         dialog.Flags = OFN_NOCHANGEDIR | OFN_EXPLORER | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
         if (save) {
             if (GetSaveFileNameW(&dialog))
-                s.status = saveMidi(name, s.p, s.host) ? "MIDI saved" : "Write failed";
+                s.status = saveMidi(name, bytes) ? "MIDI saved" : "Write failed";
         } else if (GetOpenFileNameW(&dialog))
             s.launch(name, false);
     }
     void drag() {
-        if (!hasNotes()) return;
+        const auto bytes = exportSnapshot();
+        if (bytes.empty()) return;
         auto path = std::filesystem::temp_directory_path() /
                     (L"Chords-" + std::to_wstring(GetTickCount64()) + L".mid");
-        s.status = saveMidi(path, s.p, s.host) && dragFile(path) ? "MIDI dropped" : "Use Export MIDI";
+        s.status = saveMidi(path, bytes) && dragFile(path) ? "MIDI dropped" : "Use Export MIDI";
     }
     void paint(Canvas g) {
         paintedPosition=s.position;
@@ -147,7 +154,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
             else if (s.high) s.useAI = true;
             else s.high = true;
         }, s.useAI);
-        g.text(524, 15, 110, 34, p.bpm ? std::to_string(int(round(p.bpm))) + " BPM" : "BPM ?", muted);
+        g.text(524, 15, 110, 34, p.bpm ? bpmText(p.bpm) + " BPM" : "BPM ?", muted);
         g.text(634, 15, 96, 34,
                p.key < 0 ? "Key ?"
                          : std::string(names[p.key % 12]) + (p.key < 12 ? " major" : " minor"));
@@ -210,8 +217,8 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         row(12, "Bass track", [&p] { p.bass = !p.bass; }, p.bass);
         }
         row(
-            13, p.sync ? "Host " + std::to_string(int(s.host.load())) :
-                p.lockSeconds ? (s.host > 0 ? "FL " + std::to_string(int(round(s.host.load()))) : "FL (no BPM)") : "Original",
+            13, p.sync ? (paintedTempo > 0 ? "Host " + bpmText(paintedTempo) : "Host ?") :
+                p.lockSeconds ? (paintedTempo > 0 ? "FL " + bpmText(paintedTempo) : "FL (no BPM)") : "Original",
             [&p] {
                 if (p.sync) { p.sync = false; p.lockSeconds = true; }
                 else if (p.lockSeconds) p.lockSeconds = false;
@@ -380,7 +387,12 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         if (py >= 90 && py <= 205) {
             double at=std::clamp(t,0.,p.length);
             auto &m=p.monitor;
-            if ((GetKeyState(VK_SHIFT)&0x8000) && p.length>=.01) {
+            if ((GetKeyState(VK_CONTROL)&0x8000) && p.length>0) {
+                checkpoint(p);
+                p.offset = right ? 0. : at;
+                s.status = "Grid origin " + std::to_string(std::llround(p.offset*1000)) + " ms";
+                s.publish();
+            } else if ((GetKeyState(VK_SHIFT)&0x8000) && p.length>=.01) {
                 checkpoint(p);
                 if(right) {
                     if(at-m.begin<.01) m.begin=0;
@@ -507,7 +519,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
                     }
                 } else if (pt.y < 60 && pt.x >= 524 && pt.x < 634) {
                     view->checkpoint(p);
-                    p.bpm = std::clamp(tempo(p) + direction, 30., 300.);
+                    p.bpm = std::clamp(std::round(tempo(p)*10 + direction*((wp&MK_CONTROL)?1:10))/10., 30., 300.);
                 } else if (pt.y >= view->height - 144 && pt.y < view->height - 110) {
                     int index = (pt.x - 20) / ((view->width - 40) / 9);
                     if (index == 4)

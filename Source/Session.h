@@ -179,11 +179,17 @@ struct Session {
         if (request >= 0)
             cursor = request;
         double bpm = host.load();
-        double step = (s && play == 2 && s->scale > 0 && bpm > 0 ? bpm / s->scale : 1) / rate;
+        const double ratio = s && play == 2 && s->scale > 0 ? bpm / s->scale : 1.;
+        const double speed = std::isfinite(ratio) && ratio > 0 ? ratio : 1.;
+        const double step = speed / rate;
         const Monitor m=s?s->monitor:Monitor{};
         double lo=m.begin, hi=m.end>0?m.end:(s?s->length:0.);
         bool loop=m.loop && hi-lo>=.00999;
         if(play && loop && (cursor<lo || cursor>=hi)) cursor=lo;
+        // Anchor each run to the buffer or loop start. Repeated additions
+        // of a tiny step to a long source position can drift over time.
+        double origin = cursor;
+        int first = 0;
         // Modes 3/4/5 share source seconds, independent of host tempo.
         double audioGain=m.gain(0)*(play==3?1.-m.blend*.01:1.);
         double midiGain=(play==3?m.blend*.01:1.);
@@ -263,8 +269,13 @@ struct Session {
                         left+=v; right+=v;
                     }
                 }
-                cursor += step;
-                if(loop && cursor>=hi-1e-10) {cursor=lo+std::max(0.,cursor-hi); seekEvents=true;}
+                cursor = origin + (j + 1 - first) * step;
+                if (loop && cursor >= hi - 1e-10) {
+                    cursor = lo + std::fmod(std::max(0., cursor - hi), hi - lo);
+                    origin = cursor;
+                    first = j + 1;
+                    seekEvents = true;
+                }
             }
             for (int c = 0; c < channels; c++)
                 output[c][j] = (add?output[c][j]:0.f) + float(std::clamp(gain * (c ? right : left),-1.,1.));

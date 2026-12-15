@@ -124,10 +124,22 @@ inline Bytes midi(const Project &p, double host) {
     if(!count) return {};
     bool multi=count>1;
     Bytes out = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, (unsigned char)(multi ? 1 : 0), 0, (unsigned char)(multi ? count+1 : 1), 1, 224};
-    const bool seconds = !p.sync && p.lockSeconds && host > 0;
-    const double tickTempo = seconds ? host : tempo(p);
-    auto tick = [&](double s) { return unsigned(std::max(0., round((s - p.from) * tickTempo * 8))); };
-    const unsigned finish = tick(p.to > 0 ? p.to : p.length);
+    const double stop = p.to > 0 ? std::min(p.to, p.length) : p.length;
+    if (!(p.from >= 0 && stop > p.from)) return {};
+    const bool useHost = (p.sync || p.lockSeconds) && std::isfinite(host) && host > 0;
+    const double micros = std::round(60000000. / (useHost ? host : tempo(p)));
+    if (!(micros >= 1 && micros <= 0xffffff)) return {};
+    // Host uses source beats, FL uses the exact project tempo. For standalone
+    // playback match the integer microseconds written into the tempo event.
+    const double ticksPerSecond = useHost ? (p.sync ? tempo(p) : host) * 8. : 480000000. / micros;
+    const double ticks = std::round((stop - p.from) * ticksPerSecond);
+    if (!(ticks >= 1 && ticks <= 0x0fffffff)) return {}; // four-byte SMF delta
+    const unsigned finish = unsigned(ticks);
+    // Round absolute boundaries once. A clipped sub-tick note must never
+    // extend the selection or push the following track events forward.
+    auto tick = [&](double s) {
+        return unsigned(std::round((std::clamp(s, p.from, stop) - p.from) * ticksPerSecond));
+    };
     auto track = [&](Bytes b, unsigned last) {
         delta(b, finish > last ? finish - last : 0);
         b.insert(b.end(), {255, 47, 0});
@@ -136,7 +148,7 @@ inline Bytes midi(const Project &p, double host) {
         out.insert(out.end(), b.begin(), b.end());
     };
     Bytes meta = {0, 255, 81, 3};
-    put(meta, unsigned(round(60000000 / ((p.sync || seconds) && host > 0 ? host : tempo(p)))), 3);
+    put(meta, unsigned(micros), 3);
     if (p.meter)
         meta.insert(meta.end(), {0, 255, 88, 4, (unsigned char)p.meter, 2, 24, 8});
     if (multi) track(meta, 0);
@@ -153,7 +165,7 @@ inline Bytes midi(const Project &p, double host) {
         if(channel==2 || (channel==1 && p.separateBass)){
             unsigned last=0;
             for(auto n:renderLead(p,channel==1)){
-                auto begin=tick(std::max(p.from,n.start)),end=tick(std::min(p.to>0?p.to:p.length,n.end));
+                auto begin=std::max(last,tick(n.start)),end=tick(n.end);
                 if(end<=begin)continue;
                 delta(events,begin-last);
                 events.insert(events.end(),{(unsigned char)(144+channel),(unsigned char)n.pitch,(unsigned char)p.velocity});
@@ -185,25 +197,23 @@ inline Bytes midi(const Project &p, double host) {
                 held = next;
             };
             for (auto &b : blocks) {
-                double start = std::max(b.start, p.from), end = std::min(b.end, p.to > 0 ? p.to : p.length);
-                if (end <= start || tick(end) <= tick(start)) continue;
-                if (tick(start) > previousEnd) change(previousEnd, {});
-                change(tick(start), channel ? (b.low >= 0 ? Notes{b.low} : Notes{}) : b.notes);
-                previousEnd = tick(end);
+                const unsigned start = std::max(previousEnd, tick(b.start)), end = tick(b.end);
+                if (end <= start) continue;
+                if (start > previousEnd) change(previousEnd, {});
+                change(start, channel ? (b.low >= 0 ? Notes{b.low} : Notes{}) : b.notes);
+                previousEnd = end;
             }
             change(previousEnd, {});
             track(events, last);
             continue;
         }
         for (auto &b : blocks) {
-            double start = std::max(b.start, p.from), end = std::min(b.end, p.to > 0 ? p.to : p.length);
-            if (end <= start)
+            const unsigned onset = std::max(last, tick(b.start)), release = tick(b.end);
+            if (release <= onset)
                 continue;
             auto notes = channel ? (b.low >= 0 ? Notes{b.low} : Notes{}) : b.notes;
             if (notes.empty()) continue;
             hasNotes = true;
-            const unsigned onset = std::max(last, tick(start));
-            const unsigned release = std::max(onset + 1, tick(end));
             for (int off = 0; off < 2; off++) {
                 unsigned now = off ? release : onset;
                 for (int n : notes) {
@@ -220,11 +230,13 @@ inline Bytes midi(const Project &p, double host) {
     if (!hasNotes) return {};
     return out;
 }
-inline bool saveMidi(const std::filesystem::path &path, const Project &p, double host) {
-    auto bytes = midi(p, host);
+inline bool saveMidi(const std::filesystem::path &path, const Bytes &bytes) {
     if (bytes.empty()) return false;
     std::ofstream file(path, std::ios::binary);
     file.write((const char *)bytes.data(), bytes.size());
     file.close();
     return bool(file);
+}
+inline bool saveMidi(const std::filesystem::path &path, const Project &p, double host) {
+    return saveMidi(path, midi(p, host));
 }

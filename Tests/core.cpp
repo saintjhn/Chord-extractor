@@ -8,8 +8,10 @@
 #include <cassert>
 #include <iostream>
 #include "Intervals.h"
+#include "Timing.h"
 int main() {
     testIntervals();
+    testTiming();
     Audio a;
     a.rate = 8000;
     a.stereo.resize(160000);
@@ -155,8 +157,9 @@ int main() {
     timeline.bass = false;
     assert(midi(timeline, 130).empty());
     Project restored;
+    timeline.offset = 7.375;
     auto state = serialize(timeline, "clip.wav", true, 65);
-    assert(restore(state, restored, path, high, value) && restored.lockSeconds);
+    assert(restore(state, restored, path, high, value) && restored.lockSeconds && restored.offset==timeline.offset);
     restored = {};
     assert(restore(state.substr(0, state.find("Seconds")), restored, path, high, value));
     assert(!restored.lockSeconds);
@@ -261,6 +264,11 @@ int main() {
         mix.seek=1.;
         for(int i=0;i<1000;i++) mix.process(outputs,2,512,rate);
         double expected=1.+(512000%int(rate/10))/rate;
+        assert(std::abs(mix.position.load()-expected)<1e-7);
+        mix.mode=2;
+        mix.seek=1.;
+        for(int i=0;i<1000;i++) mix.process(outputs,2,512,rate);
+        expected=1.+(640000%int(rate/10))/rate;
         assert(std::abs(mix.position.load()-expected)<1e-7);
     }
     m.shift=100;
