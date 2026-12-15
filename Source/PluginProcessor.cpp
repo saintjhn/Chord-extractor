@@ -106,9 +106,9 @@ class PluginProcessor final : public SingleComponentEffect {
 BEGIN_FACTORY_DEF("Chord Extractor", "", "")
 #ifdef CE_CAPTURE
 DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass, "Chord Extractor FX",
-           0, "Fx|Analyzer", "0.6.0-alpha.2", kVstVersionString, PluginProcessor::make)
+           0, "Fx|Analyzer", "0.6.0-alpha.3", kVstVersionString, PluginProcessor::make)
 #else
 DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass, "Chord Extractor", 0,
-           "Instrument|Synth", "0.6.0-alpha.2", kVstVersionString, PluginProcessor::make)
+           "Instrument|Synth", "0.6.0-alpha.3", kVstVersionString, PluginProcessor::make)
 #endif
 END_FACTORY
