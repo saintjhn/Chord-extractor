@@ -1,3 +1,9 @@
+# 0.6.0-alpha.5 · sincronización MIDI
+
+Tests/Timing.h interpreta los eventos MIDI exportados y verifica sus posiciones a 480 PPQ en tres pistas. Simula una hora con eventos dispersos, silencios iniciales y finales, tempo fraccionario, selección parcial, notas que duran menos de un tick y cuantización con origen desplazado. Tests/core.cpp comprueba la posición del bucle tras 512 000 muestras por frecuencia en tiempo original y con el tempo del proyecto.
+
+Pendiente en FL Studio sobre Windows 10 y 11. Comparar un audio sin estirar y su MIDI en modo FL con Grid Off y 0 ms. Revisar inicio, centro y final a tempo constante. Repetir con Host y comprobar que la duración se ajusta a la relación entre tempos.
+
 # 0.6.0-alpha.4 · auditoría de estabilidad
 
 - Estado del proyecto. Se guarda el modo solicitado por separado del resultado. Tests/core.cpp comprueba los cuatro modos, el retorno a DSP, la lectura del formato anterior y el rechazo de modos truncados o fuera de rango.
