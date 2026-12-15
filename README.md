@@ -2,7 +2,7 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Descargas · v0.1.0
+## Descargas · v0.1.1
 
 | Archivo | Uso |
 | --- | --- |
@@ -13,6 +13,12 @@
 En GitHub, abre el archivo y pulsa **Download raw file**. Para obtener el proyecto completo, selecciona **Code → Download ZIP**. Los dos paquetes de Windows están en la carpeta `downloads`.
 
 **Estado de la versión** · Evaluación. Se ha probado con un host VST3 mínimo bajo Wine. Sigue pendiente verificar la compatibilidad con FL Studio en Windows 10 y 11. Consulta el [informe de pruebas](PRUEBAS.md) para ver las mediciones de precisión y los límites del reconocimiento.
+
+## Actualizar desde la versión 0.1.0
+
+La versión 0.1.1 corrige la respuesta del editor cuando el host comprueba si admite ventanas de Windows. La versión anterior podía mostrar solo la cabecera del canal.
+
+Cierra FL Studio y ejecuta el nuevo instalador en la misma ubicación. Si usas el ZIP, sustituye la carpeta anterior del plugin. En **Options → Manage plugins**, activa **Rescan previously verified plugins** y pulsa **Find installed plugins**. Abre una instancia nueva desde el Channel Rack y comprueba que aparecen **Load Audio** y **Analyze**.
 
 ## Cómo funciona
 

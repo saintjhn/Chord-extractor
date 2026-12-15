@@ -384,8 +384,12 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         if (win)
             removed();
     }
+    Steinberg::tresult PLUGIN_API isPlatformTypeSupported(Steinberg::FIDString type) override {
+        return type && !strcmp(type, Steinberg::kPlatformTypeHWND) ? Steinberg::kResultTrue
+                                                                  : Steinberg::kResultFalse;
+    }
     Steinberg::tresult PLUGIN_API attached(void *parent, Steinberg::FIDString type) override {
-        if (!parent || strcmp(type, Steinberg::kPlatformTypeHWND))
+        if (!parent || win || isPlatformTypeSupported(type) != Steinberg::kResultTrue)
             return Steinberg::kResultFalse;
         win = CreateWindowExW(WS_EX_ACCEPTFILES, L"STATIC", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
                               0, 0, width, height, (HWND)parent, nullptr, GetModuleHandleW(nullptr),

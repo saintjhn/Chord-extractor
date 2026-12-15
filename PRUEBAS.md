@@ -1,4 +1,8 @@
-# Chord Extractor 0.1.0 · informe de validación
+# Chord Extractor 0.1.1 · editor VST3 en Windows
+
+El host de pruebas consulta ahora `isPlatformTypeSupported(kPlatformTypeHWND)` antes de adjuntar el editor. La versión 0.1.0 falló en ese punto al devolver `kNotImplemented`. La 0.1.1 aceptó HWND y rechazó tipos desconocidos y nulos. En Wine 10 con Xvfb se comprobó la visibilidad de la ventana y se compararon los píxeles del fondo y del botón Analyze. Se analizó un MP3 de 31,5 segundos, se recuperaron los 41 bloques al restaurar el estado y se verificó la preescucha a 44,1, 48 y 96 kHz. Queda pendiente repetir la apertura en FL Studio sobre Windows.
+
+## Chord Extractor 0.1.0 · informe de validación
 
 ## Reconocimiento
 

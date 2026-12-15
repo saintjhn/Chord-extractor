@@ -106,6 +106,12 @@ int main(int argc, char **argv) {
     assert(component->queryInterface(IEditController_iid, (void **)&controller) == kResultOk);
     auto view = controller->createView(ViewType::kEditor);
     assert(view);
+    if (view->isPlatformTypeSupported(kPlatformTypeHWND) != kResultTrue) {
+        std::cerr << "The editor did not advertise HWND support" << std::endl;
+        return 2;
+    }
+    assert(view->isPlatformTypeSupported("unsupported") == kResultFalse);
+    assert(view->isPlatformTypeSupported(nullptr) == kResultFalse);
     ViewRect r;
     assert(view->getSize(&r) == kResultOk && r.getWidth() >= 1000);
     HWND parent = CreateWindowW(L"STATIC", L"Test", WS_OVERLAPPEDWINDOW, 0, 0, 1100, 800, nullptr,
@@ -116,6 +122,17 @@ int main(int argc, char **argv) {
         assert(view->attached(parent, kPlatformTypeHWND) == kResultOk);
         auto child = GetWindow(parent, GW_CHILD);
         assert(child);
+        ShowWindow(parent, SW_SHOWNORMAL);
+        UpdateWindow(parent);
+        assert(IsWindowVisible(child));
+        InvalidateRect(child, nullptr, FALSE);
+        UpdateWindow(child);
+        HDC dc = GetDC(child);
+        // The Analyze button must be painted in a different colour from the background.
+        COLORREF background = GetPixel(dc, 5, 5);
+        COLORREF button = GetPixel(dc, 293, 22);
+        ReleaseDC(child, dc);
+        assert(background != CLR_INVALID && button != CLR_INVALID && background != button);
         SendMessageW(child, WM_PAINT, 0, 0);
         if (argc > 1)
             exercise(child, component, argv[1]);
