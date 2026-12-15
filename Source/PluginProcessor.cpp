@@ -34,13 +34,16 @@ class PluginProcessor final : public SingleComponentEffect {
     tresult PLUGIN_API process(ProcessData &d) override {
         if (d.processContext && (d.processContext->state & ProcessContext::kTempoValid))
             session.host = d.processContext->tempo;
-        if (d.numOutputs && d.outputs[0].numChannels && d.symbolicSampleSize == kSample32) {
+        if (d.numSamples > 0 && d.numOutputs > 0 && d.outputs && d.outputs[0].numChannels > 0 &&
+            d.symbolicSampleSize == kSample32 && d.outputs[0].channelBuffers32) {
+            for (int c = 0; c < d.outputs[0].numChannels; ++c)
+                if (!d.outputs[0].channelBuffers32[c]) return kResultFalse;
 #ifdef CE_CAPTURE
             auto out = d.outputs[0].channelBuffers32;
             if (!out || d.numSamples <= 0 || d.outputs[0].numChannels != 2)
                 return kResultOk;
             for (int c = 0; c < 2; ++c) {
-                auto in = d.numInputs && d.inputs[0].numChannels > c && d.inputs[0].channelBuffers32 &&
+                auto in = d.numInputs > 0 && d.inputs && d.inputs[0].numChannels > c && d.inputs[0].channelBuffers32 &&
                                   !(d.inputs[0].silenceFlags & (1ull << c))
                               ? d.inputs[0].channelBuffers32[c]
                               : nullptr;
@@ -62,14 +65,20 @@ class PluginProcessor final : public SingleComponentEffect {
     }
     tresult PLUGIN_API getState(IBStream *stream) override {
         std::lock_guard guard(session.lock);
-        auto data = serialize(session.p, session.path, session.high, session.volume);
+        if (!stream) return kResultFalse;
+        const int requested = session.hybrid ? 3 : session.useAI ? 2 : session.high ? 1 : 0;
+        auto data = serialize(session.p, session.path, session.high, session.volume, requested);
         if(data.size()>64000000) return kResultFalse;
         int32 n = int32(data.size());
-        if (stream->write(&n, 4, nullptr) != kResultOk)
+        int32 written = 0;
+        if (stream->write(&n, 4, &written) != kResultOk || written != 4)
             return kResultFalse;
-        return stream->write(data.data(), n, nullptr);
+        written = 0;
+        return stream->write(data.data(), n, &written) == kResultOk && written == n
+                   ? kResultOk : kResultFalse;
     }
     tresult PLUGIN_API setState(IBStream *stream) override {
+        if (!stream) return kResultFalse;
         int32 n = 0, read = 0;
         if (stream->read(&n, 4, &read) != kResultOk || read != 4 || n <= 0 || n > 64000000)
             return kResultFalse;
@@ -79,8 +88,8 @@ class PluginProcessor final : public SingleComponentEffect {
         Project p;
         std::filesystem::path path;
         bool high;
-        int vol;
-        if (!restore(data, p, path, high, vol))
+        int vol, requested;
+        if (!restore(data, p, path, high, vol, &requested))
             return kResultFalse;
         std::lock_guard guard(session.lock);
         if (session.busy)
@@ -92,9 +101,9 @@ class PluginProcessor final : public SingleComponentEffect {
         session.engineReport.clear();
         session.path = path;
         session.p = std::move(p);
-        session.high = high;
-        session.hybrid = session.p.hybrid;
-        session.useAI = session.p.neural || session.hybrid;
+        session.high = requested >= 1;
+        session.hybrid = requested == 3;
+        session.useAI = requested >= 2;
         session.volume = vol;
         session.publish();
         session.revision++;
@@ -106,9 +115,9 @@ class PluginProcessor final : public SingleComponentEffect {
 BEGIN_FACTORY_DEF("Chord Extractor", "", "")
 #ifdef CE_CAPTURE
 DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass, "Chord Extractor FX",
-           0, "Fx|Analyzer", "0.6.0-alpha.3", kVstVersionString, PluginProcessor::make)
+           0, "Fx|Analyzer", "0.6.0-alpha.4", kVstVersionString, PluginProcessor::make)
 #else
 DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass, "Chord Extractor", 0,
-           "Instrument|Synth", "0.6.0-alpha.3", kVstVersionString, PluginProcessor::make)
+           "Instrument|Synth", "0.6.0-alpha.4", kVstVersionString, PluginProcessor::make)
 #endif
 END_FACTORY

@@ -3,7 +3,7 @@
 #include <iomanip>
 #include <sstream>
 inline std::string serialize(const Project &p, const std::filesystem::path &path, bool high,
-                             int volume) {
+                             int volume, int requestedMode = -1) {
     std::ostringstream s;
     s.imbue(std::locale::classic());
     s << std::setprecision(17) << "CE1 " << std::quoted(path.u8string()) << " " << high << " " << volume
@@ -28,9 +28,10 @@ inline std::string serialize(const Project &p, const std::filesystem::path &path
         s << "BassLine " << p.bassLine.size() << "\n";
         for (auto n : p.bassLine) s << n.start << " " << n.end << " " << n.pitch << "\n";
     }
+    if (requestedMode >= 0) s << "Mode " << requestedMode << "\n";
     return s.str();
 }
-inline bool restore(std::string text, Project &p, std::filesystem::path &path, bool &high, int &volume) {
+inline bool restore(std::string text, Project &p, std::filesystem::path &path, bool &high, int &volume, int *requestedMode = nullptr) {
     std::istringstream s(text);
     s.imbue(std::locale::classic());
     std::string magic, file;
@@ -41,7 +42,7 @@ inline bool restore(std::string text, Project &p, std::filesystem::path &path, b
         magic != "CE1" || count > 100000 || volume < 0 || volume > 100 || p.length < 0 ||
         p.length > 86400 || p.key < -1 || p.key >= 24 || p.bpm < 0 || p.bpm > 999 || p.grid < 0 ||
         p.grid > 64 || p.octave < 1 || p.octave > 7 || abs(double(p.transpose)) > 48 || p.meter < 0 || p.meter > 32 || p.velocity < 1 ||
-        p.velocity > 127 || p.from < 0 || p.to < 0 || p.to > p.length || p.from > p.length ||
+        p.velocity > 127 || p.from < 0 || p.to < 0 || p.to > p.length || p.from > p.length || (p.to > 0 && p.from >= p.to) ||
         p.offset < 0 || p.offset > 2)
         return false;
     path = std::filesystem::u8path(file);
@@ -95,8 +96,9 @@ inline bool restore(std::string text, Project &p, std::filesystem::path &path, b
     }
     p.separateBass = false;
     p.bassLine.clear();
-    if (s >> option) {
-        if (option != "BassLine" || !p.hybrid || !(s >> count) || count > 100000) return false;
+    bool more = bool(s >> option);
+    if (more && option == "BassLine") {
+        if (!p.hybrid || !(s >> count) || count > 100000) return false;
         p.separateBass = true;
         double last = 0;
         for (size_t i = 0; i < count; ++i) {
@@ -106,6 +108,12 @@ inline bool restore(std::string text, Project &p, std::filesystem::path &path, b
             p.bassLine.push_back(n);
             last = n.end;
         }
+        more = bool(s >> option);
     }
+    // Older projects only stored the backend that produced the notes.
+    int mode = p.hybrid ? 3 : p.neural ? 2 : high ? 1 : 0;
+    if (more && (option != "Mode" || !(s >> mode) || mode < 0 || mode > 3 || (s >> option)))
+        return false;
+    if (requestedMode) *requestedMode = mode;
     return true;
 }

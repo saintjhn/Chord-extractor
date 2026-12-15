@@ -105,6 +105,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         paintedStatus=s.status;
         auto &p = s.p;
         if (seen != s.revision) {
+            moving = -1;
             seen = s.revision;
             lane=1;
             reset();
@@ -307,8 +308,11 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         if (!p.neural) item(5, "No chord");
         item(6, "Export selection");
         item(7, "Export full song");
-        if (!p.neural) item(8, "Reset manual notes");
+        const bool templateOnly = std::all_of(selected.begin(),selected.end(),
+            [&](int i){ return canEditTemplate(p.chords[i]); });
+        if (!p.neural && templateOnly) item(8, "Reset manual notes");
         for (int j = 0; !p.neural && j < 3; j++) {
+            if (j != 0 && !templateOnly) continue;
             HMENU sub = CreatePopupMenu();
             for (int k = 0; k < (j == 1 ? int(types.size()) : 12); k++)
                 AppendMenuA(sub, MF_STRING, 100 * (j + 1) + k,
@@ -317,9 +321,10 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         }
         POINT pt;
         GetCursorPos(&pt);
+        const auto revision = s.revision;
         int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win, nullptr);
         DestroyMenu(menu);
-        if (!cmd)
+        if (!cmd || revision != s.revision || s.busy)
             return;
         checkpoint(p);
         if (cmd == 1)
@@ -473,7 +478,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
             if (msg == WM_MOUSEWHEEL) {
                 InvalidateRect(h,nullptr,FALSE);
                 std::lock_guard guard(s.lock);
-                if (s.busy)
+                if (s.busy || view->seen != s.revision)
                     return 0;
                 POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
                 ScreenToClient(h, &pt);

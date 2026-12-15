@@ -14,6 +14,7 @@ using namespace Steinberg::Vst;
 struct Memory final : IBStream {
     std::vector<char> data;
     size_t pos = 0;
+    bool shortWrite = false;
     uint32 PLUGIN_API addRef() override { return 1; }
     uint32 PLUGIN_API release() override { return 1; }
     tresult PLUGIN_API queryInterface(const TUID, void **) override { return kNoInterface; }
@@ -23,6 +24,7 @@ struct Memory final : IBStream {
         return kResultOk;
     }
     tresult PLUGIN_API write(void *buf, int32 n, int32 *done) override {
+        if (shortWrite && n > 4) --n;
         data.insert(data.end(), (char *)buf, (char *)buf + n);
         if (done)
             *done = n;
@@ -227,6 +229,9 @@ int main(int argc, char **argv) {
     IComponent *component = nullptr;
     assert(factory->createInstance(info.cid, IComponent_iid, (void **)&component) == kResultOk);
     assert(component->initialize(nullptr) == kResultOk);
+    Memory partial;
+    partial.shortWrite = true;
+    assert(component->getState(&partial) == kResultFalse);
     IEditController *controller = nullptr;
     assert(component->queryInterface(IEditController_iid, (void **)&controller) == kResultOk);
     auto view = controller->createView(ViewType::kEditor);

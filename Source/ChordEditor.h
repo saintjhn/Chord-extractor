@@ -83,8 +83,12 @@ struct ChordEditor {
             c.end += d;
         }
     }
+    // An interval without a chord template has no default voicing to reset.
+    static bool canEditTemplate(const ChordBlock &c) {
+        return c.root >= 0 || c.custom.empty();
+    }
     void toggle(Project &p, int i, int pitch) {
-        if (i < 0 || pitch < 0 || pitch > 127)
+        if (i < 0 || size_t(i) >= p.chords.size() || pitch < 0 || pitch > 127)
             return;
         auto &c = p.chords[i];
         if (c.root < 0 && c.custom.empty())

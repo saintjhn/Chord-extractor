@@ -302,6 +302,21 @@ int main() {
     assert(std::count(bassBytes.begin(),bassBytes.end(),0x91)==3);
     assert(restore(serialize(split,"demo.wav",true,65),restoredTracks,path,high,value));
     assert(restoredTracks.separateBass && midi(restoredTracks,120)==bassBytes);
+    int requested = -1;
+    auto oldState = serialize(split,"demo.wav",true,65);
+    assert(restore(oldState,restoredTracks,path,high,value,&requested) && requested==3);
+    for (int mode=0;mode<4;++mode) {
+        auto changed = serialize(split,"demo.wav",mode!=0,65,mode);
+        assert(restore(changed,restoredTracks,path,high,value,&requested));
+        assert(requested==mode && restoredTracks.hybrid && midi(restoredTracks,120)==bassBytes);
+    }
+    assert(!restore(oldState+"Mode 9",restoredTracks,path,high,value));
+    assert(!restore(oldState+"Mode ",restoredTracks,path,high,value));
+    auto fallbackState = serialize(tracks,"demo.wav",true,65,3);
+    assert(restore(fallbackState,restoredTracks,path,high,value,&requested));
+    assert(requested==3 && !restoredTracks.hybrid);
+    assert(!ChordEditor::canEditTemplate({0,1,-1,0,-1,0,{56,61}}));
+    assert(ChordEditor::canEditTemplate({0,1,0,0,-1,1,{60,64,67}}));
     split.transpose=2;
     assert(renderLead(split,true).back().pitch==44);
     tracks.includeHarmony=tracks.bass=false;
