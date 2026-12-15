@@ -2,9 +2,11 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Versión de evaluación · v0.1.2
+## Versión de evaluación · v0.1.3
 
-Esta versión añade recepción de archivos físicos mediante OLE (CF_HDROP) y mantiene WM_DROPFILES. Arrastra un WAV o MP3 desde el Explorador de Windows o usa Load Audio. Los clips internos de un DAW pueden usar formatos propios.
+La versión 0.1.3 de prueba recupera el inicio de acordes con ataques escalonados y reconoce séptimas menores y dominantes sin quinta cuando el bajo apoya la fundamental. Para comparar, carga el audio de nuevo, pulsa Analyze con Grid Off y exporta un MIDI nuevo. Los bloques N siguen indicando evidencia insuficiente. Guarda una copia del proyecto antes de reanalizar porque se sustituyen las ediciones manuales.
+
+El plugin admite la recepción de archivos físicos mediante OLE (CF_HDROP) y mantiene WM_DROPFILES. Arrastra un WAV o MP3 desde el Explorador de Windows o usa Load Audio. Los clips internos de un DAW pueden usar formatos propios.
 
 Con Bass track desactivado se escribe MIDI tipo 0, con tempo y notas en una sola pista. Con el bajo activado se usa tipo 1. Si no quedan notas después de aplicar el rango y la cuantización, se cancela la exportación. Prueba Export full song y Grid Off. Para importar en FL Studio abre el piano roll del instrumento de destino y usa File → Import MIDI file.
 
@@ -12,7 +14,7 @@ Con Bass track desactivado se escribe MIDI tipo 0, con tempo y notas en una sola
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.1.2
+## Descargas · v0.1.3
 
 | Archivo | Uso |
 | --- | --- |
@@ -66,15 +68,15 @@ Instala Visual Studio 2022 con Desarrollo para el escritorio con C++, Windows SD
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. Las dependencias del plugin vienen en vendor. El binario de la versión 0.1.2 procede de GitHub Actions en Windows Server 2022 con MSVC x64.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. Las dependencias del plugin vienen en vendor. El binario de la versión 0.1.3 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 
 AudioFileLoader usa dr_wav y dr_mp3. Conserva dos canales float en RAM, duplica mono y toma los primeros dos canales en archivos multicanal. Admite entre 8 y 384 kHz, con límite aproximado de 200 millones de fotogramas. La memoria crece con la duración y puede aumentar temporalmente al cargar otra canción. Los picos se calculan cada 256 muestras. PluginProcessor y Session separan el hilo de trabajo del de audio mediante instantáneas y un contador de lectores. El callback interpola linealmente a la frecuencia del host y admite bloques float32. La arquitectura usa el componente único del SDK Steinberg, Win32 y GDI. La vista mínima es 1000 × 620. No hay aplicación independiente ni salida de eventos MIDI en directo.
 
-AudioAnalysisEngine reduce la frecuencia por promedio de grupos y analiza la suma mono mediante ventana Hann, FFT con relleno de ceros e interpolación de picos. Fast usa 2048 muestras y saltos de 160 ms. High usa 4096 y 80 ms, atenúa parciales y reduce notas casi permanentes. ChordDetectionEngine combina perfiles de doce clases, bajo grave, suavizado y 18 plantillas por fundamental. Rechaza evidencia débil y consolida eventos breves. BeatDetectionEngine correlaciona aumentos de energía cada 10 ms entre 60 y 200 BPM y compara acentos ternarios y cuaternarios. KeyDetectionEngine compara perfiles mayores y menores. MidiGenerationEngine genera SMF tipo 0 o 1 de 480 PPQ con pista de tempo, compás opcional y canales separados. ChordEditor y ProjectStateManager gestionan cambios y serialización CE1.
+AudioAnalysisEngine reduce la frecuencia por promedio de grupos y analiza la suma mono mediante ventana Hann, FFT con relleno de ceros e interpolación de picos. Fast usa 2048 muestras y saltos de 160 ms. High usa 4096 y 80 ms, atenúa parciales y reduce notas casi permanentes. ChordDetectionEngine combina perfiles de doce clases, bajo grave, suavizado y 20 plantillas por fundamental. Rechaza evidencia débil y consolida eventos breves. BeatDetectionEngine correlaciona aumentos de energía cada 10 ms entre 60 y 200 BPM y compara acentos ternarios y cuaternarios. KeyDetectionEngine compara perfiles mayores y menores. MidiGenerationEngine genera SMF tipo 0 o 1 de 480 PPQ con pista de tempo, compás opcional y canales separados. ChordEditor y ProjectStateManager gestionan cambios y serialización CE1.
 
-Los bajos alternativos, fundamentales ausentes, inversiones ambiguas, acordes con omisiones, afinaciones desplazadas y modulaciones pueden confundir al detector. La suma mono puede cancelar señales en contrafase. Una nota melódica persistente puede interpretarse como extensión y el filtro de High puede retirar un pedal legítimo. El detector de acentos puede doblar o dividir el tempo. No se han implementado CQT, HPSS, separación de instrumentos ni identificación de escalas modales. ONNX Runtime permitiría inferencia local, pero no se ha validado un modelo redistribuible con las 18 clases, inversiones y una mejora medida. Esta versión usa DSP sin pesos de IA.
+Los bajos alternativos, fundamentales ausentes, inversiones ambiguas, acordes con omisiones, afinaciones desplazadas y modulaciones pueden confundir al detector. La suma mono puede cancelar señales en contrafase. Una nota melódica persistente puede interpretarse como extensión y el filtro de High puede retirar un pedal legítimo. El detector de acentos puede doblar o dividir el tempo. No se han implementado CQT, HPSS, separación de instrumentos ni identificación de escalas modales. ONNX Runtime permitiría inferencia local, pero no se ha validado un modelo redistribuible con las 20 clases, inversiones y una mejora medida. Esta versión usa DSP sin pesos de IA.
 
 ## Dependencias y licencias
 

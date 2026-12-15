@@ -142,6 +142,23 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
         } else
             i++;
     }
+    // Recover a short attack before the full chord becomes identifiable.
+    // Require immediate audio and at least two matching pitches in the first frame.
+    if (p.chords.size() >= 2 && p.chords.front().root < 0 && p.chords[1].start <= .241) {
+        auto &first = p.chords[1];
+        const auto &x = frames.front().chroma;
+        int matches = 0;
+        for (int n : types[first.type].intervals)
+            matches += x[(first.root + n) % 12] > .25;
+        double energy = 0;
+        auto count = std::min(a.stereo.size(), size_t(a.rate / 50)); // stereo, first 10 ms
+        for (size_t i = 0; i < count; ++i)
+            energy += a.stereo[i] * a.stereo[i];
+        if (matches >= 2 && energy > count * 1e-6) {
+            first.start = 0;
+            p.chords.erase(p.chords.begin());
+        }
+    }
     return p;
 }
 } // namespace dsp

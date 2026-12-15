@@ -52,6 +52,33 @@ int main() {
         auto c = classify(x, 0);
         assert(c.root == 0 && c.type == i);
     }
+    Profile shell{};
+    shell[10] = shell[1] = shell[8] = 1;
+    assert(classify(shell, 10).label() == "A#m7(no5)");
+    assert(classify(shell, -1).root < 0);
+    shell[5] = 1;
+    assert(classify(shell, 10).label() == "A#m7");
+
+    // Stagger the third pitch, then compare with a genuinely silent intro.
+    Audio attack;
+    attack.rate = 24000;
+    for (int i = 0; i < attack.rate; ++i) {
+        double t = double(i) / attack.rate;
+        float v = float(.1 * (sin(2 * dsp::pi * 185 * t) + sin(2 * dsp::pi * 277 * t)
+                            + (t >= .21 ? sin(2 * dsp::pi * 415 * t) : 0.)));
+        attack.stereo.insert(attack.stereo.end(), {v, v});
+    }
+    for (bool high : {false, true}) {
+        auto result = dsp::analyse(attack, high, cancel);
+        auto blocks = render(result);
+        assert(!blocks.empty() && blocks.front().start == 0 && blocks.front().notes.size() == 3);
+        auto bytes = midi(result, 120);
+        assert(bytes.size() > 30 && bytes[29] == 0 && bytes[30] == 0x90);
+        auto delayed = attack;
+        delayed.stereo.insert(delayed.stereo.begin(), attack.rate / 2, 0.f);
+        blocks = render(dsp::analyse(delayed, high, cancel));
+        assert(!blocks.empty() && blocks.front().start > 0);
+    }
     Profile single{};
     single[4] = 1;
     assert(classify(single, 4).root < 0);

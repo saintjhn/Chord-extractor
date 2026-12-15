@@ -24,7 +24,9 @@ inline const std::vector<Quality> types = {{"", {0, 4, 7}},
                                            {"add9", {0, 4, 7, 14}},
                                            {"m9", {0, 3, 7, 10, 14}},
                                            {"maj9", {0, 4, 7, 11, 14}},
-                                           {"dim7", {0, 3, 6, 9}}};
+                                           {"dim7", {0, 3, 6, 9}},
+                                           {"m7(no5)", {0, 3, 10}},
+                                           {"7(no5)", {0, 4, 10}}};
 struct ChordBlock {
     double start = 0, end = 0;
     int root = -1, type = 0, bass = -1;
