@@ -225,12 +225,12 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         auto &m=p.monitor;
         int y=bottom-41;
         auto col=[&](int i){return 20+(width-40)*i/12;};
-        auto small=[&](int i,std::string label,std::function<void()> fn,bool on=false){
+        auto monitorButton=[&](int i,std::string label,std::function<void()> fn,bool on=false){
             button(col(i),y,col(i+1)-col(i)-4,label,fn,on);
         };
-        small(0,"Play Mix",[this]{s.mode=3;},s.mode==3);
-        small(1,s.mode==4?"A Audio":s.mode==5?"B MIDI":"A / B",[this]{s.mode=s.mode==4?5:4;},s.mode>=4);
-        small(2,"MIDI "+std::to_string(m.blend)+"%",[&m]{m.blend=m.blend>=100?0:std::min(100,m.blend+10);});
+        monitorButton(0,"Play Mix",[this]{s.mode=3;},s.mode==3);
+        monitorButton(1,s.mode==4?"A Audio":s.mode==5?"B MIDI":"A / B",[this]{s.mode=s.mode==4?5:4;},s.mode>=4);
+        monitorButton(2,"MIDI "+std::to_string(m.blend)+"%",[&m]{m.blend=m.blend>=100?0:std::min(100,m.blend+10);});
         g.box(16,60,173,height-260,RGB(20,25,36));
         g.text(25,63,154,22,"TRACKS   /   MIXER",muted,false);
         const Color colors[]={RGB(81,183,174),p.neural?RGB(100,190,255):mint,RGB(255,190,100),RGB(205,148,255)};
@@ -259,9 +259,9 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         g.box(col(3),y,col(9)-col(3)-4,34,RGB(20,25,36));
         g.text(col(3)+6,y,col(9)-col(3)-16,34,lane==3?"MELODY    Click: draw / retune    Right: erase":lane==2?
             "BASS    Click row to set bass pitch class":"PIANO ROLL    Click notes to edit    Ctrl + click to select",colors[lane]);
-        small(9,std::to_string(m.shift)+" ms",[&m]{m.shift=0;},m.shift!=0);
-        small(10,"Loop",[&m]{m.loop=!m.loop;},m.loop);
-        small(11,"Full loop",[&m]{m.begin=m.end=0;});
+        monitorButton(9,std::to_string(m.shift)+" ms",[&m]{m.shift=0;},m.shift!=0);
+        monitorButton(10,"Loop",[&m]{m.loop=!m.loop;},m.loop);
+        monitorButton(11,"Full loop",[&m]{m.begin=m.end=0;});
         if(m.end>0){
             for(double mark:{m.begin,m.end}){
                 int px=x(mark);
