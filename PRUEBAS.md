@@ -1,3 +1,9 @@
+# 0.6.0-alpha.3 · Hybrid
+
+Tests/Intervals.h comprueba la recuperación de dos alturas simultáneas, silencios, octavas duplicadas, transposición y restauración. También cubre un arpegio con pausas, el rechazo de voces superpuestas y un ataque grave con y sin apoyo de su octava.
+
+Al reproducir la transcripción MIDI de la prueba de 13,846 s con el WAV original, se recuperaron cuatro pares de notas y un Fa♯ grave entre 8,96 y 9,12 s. Estas mediciones usan eventos neuronales previamente exportados. Una nueva inferencia puede producir diferencias. Falta validar en FL Studio sobre Windows 10 y 11.
+
 # 0.6.0-alpha.2 · bajo independiente
 
 El núcleo comprueba un silencio sin fundamental añadida, dos ataques de la misma altura, conservación de octava, transposición, canal 2 y restauración del proyecto. Los proyectos anteriores siguen usando el bajo de cada bloque.
