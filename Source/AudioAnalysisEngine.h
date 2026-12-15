@@ -34,6 +34,7 @@ struct Frame {
     Profile chroma{};
     int bass = -1;
     bool low = false;
+    int lowMidi = -1;
 };
 inline Frame spectrum(const Audio &a, double time, bool high) {
     int stride = std::max(1, int(a.rate / 11025));
@@ -71,6 +72,7 @@ inline Frame spectrum(const Audio &a, double time, bool high) {
         if (w <= peak * .105)
             continue;
         if (m <= 59 && f.bass < 0 && w > peak * .27) {
+            f.lowMidi = m;
             f.bass = m % 12;
             f.low = m <= 50;
         }
@@ -79,6 +81,33 @@ inline Frame spectrum(const Audio &a, double time, bool high) {
         f.chroma[m % 12] += sqrt(w / (peak + 1e-12)) * (m > 78 ? .65 : 1);
     }
     return f;
+}
+// Keep neural note boundaries in source seconds. Require spectral support
+// for brief attacks and the register where guitar and bass commonly overlap.
+inline std::vector<LeadNote> lowerVoice(const Project &notes, const std::vector<Frame> &frames, double hop) {
+    std::vector<LeadNote> line;
+    for (const auto &f : notes.chords) {
+        if (f.custom.empty()) continue;
+        int n = f.custom.front();
+        if (n < 21 || n > 52) continue;
+        if (!line.empty() && line.back().pitch == n && f.start <= line.back().end + .000001)
+            line.back().end = f.end;
+        else
+            line.push_back({f.start, f.end, n});
+    }
+    line.erase(std::remove_if(line.begin(), line.end(), [&](const LeadNote &n) {
+        const double duration = n.end - n.start;
+        if (duration < .055) return true;
+        if (duration >= .145 && n.pitch < 48) return false;
+        int seen = 0, matches = 0;
+        for (size_t j = size_t(n.start/hop); j < frames.size() && (j+.5)*hop < n.end; ++j) {
+            if ((j+.5)*hop < n.start) continue;
+            ++seen;
+            if (frames[j].lowMidi == n.pitch) ++matches;
+        }
+        return !matches || matches * 2 < seen;
+    }), line.end());
+    return line;
 }
 inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cancel, std::atomic<int> *progress = nullptr, const Project *notes = nullptr) {
     Project p;
@@ -96,6 +125,10 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
         for (int i = 0; i < 12; i++)
             total[i] += f.chroma[i];
         frames.push_back(f);
+    }
+    if (notes) {
+        p.separateBass = true;
+        p.bassLine = lowerVoice(*notes, frames, hop);
     }
     const auto raw = frames;
     // Attenuate a near-continuous pitch (drone or sustained lead).

@@ -21,11 +21,11 @@ inline std::vector<LeadNote> upperVoice(const Project &raw) {
     result.erase(std::remove_if(result.begin(),result.end(),[](auto n){return n.end-n.start<.07;}),result.end());
     return result;
 }
-inline std::vector<LeadNote> renderLead(const Project &p) {
+inline std::vector<LeadNote> renderLead(const Project &p, bool bass = false) {
     std::vector<LeadNote> out;
     double unit=p.grid?240./tempo(p)/p.grid:0;
     auto snap=[&](double t){return std::clamp((unit?p.offset+round((t-p.offset)/unit)*unit:t)+p.monitor.shift*.001,0.,p.length);};
-    for(auto n:p.melody){
+    for(auto n : (bass ? p.bassLine : p.melody)){
         n.start=snap(n.start); n.end=snap(n.end);
         n.pitch=std::clamp(n.pitch+p.transpose+12*(p.octave-4),0,127);
         if(n.end>n.start) out.push_back(n);
@@ -51,7 +51,7 @@ inline std::vector<Block> render(const Project &p) {
             continue;
         }
         if (c.root < 0) {
-            if (p.bass && c.bass >= 0)
+            if (p.bass && !p.separateBass && c.bass >= 0)
                 blocks.push_back({start, end, {}, std::clamp((p.octave - 1) * 12 + c.bass + p.transpose, 0, 127)});
             continue;
         }
@@ -99,7 +99,7 @@ inline std::vector<Block> render(const Project &p) {
         std::sort(notes.begin(), notes.end());
         notes.erase(std::unique(notes.begin(), notes.end()), notes.end());
         blocks.push_back({start, end, notes,
-                          p.bass ? std::clamp((p.octave - 1) * 12 + bass + p.transpose, 0, 127) : -1});
+                          p.bass && !p.separateBass ? std::clamp((p.octave - 1) * 12 + bass + p.transpose, 0, 127) : -1});
     }
     return blocks;
 }
@@ -145,20 +145,20 @@ inline Bytes midi(const Project &p, double host) {
     for (int channel = 0; channel < 3; channel++) {
         if(!(channel==0?p.includeHarmony:channel==1?bassTrack:leadTrack)) continue;
         Bytes events = multi ? Bytes{} : meta;
-        if(leadTrack) {
+        if(leadTrack || p.separateBass) {
             std::string name=channel==0?(p.neural?"Notes":"Chords"):channel==1?"Bass":"Melody";
             events.insert(events.end(),{0,255,3,(unsigned char)name.size()});
             events.insert(events.end(),name.begin(),name.end());
         }
-        if(channel==2){
+        if(channel==2 || (channel==1 && p.separateBass)){
             unsigned last=0;
-            for(auto n:renderLead(p)){
+            for(auto n:renderLead(p,channel==1)){
                 auto begin=tick(std::max(p.from,n.start)),end=tick(std::min(p.to>0?p.to:p.length,n.end));
                 if(end<=begin)continue;
                 delta(events,begin-last);
-                events.insert(events.end(),{146,(unsigned char)n.pitch,(unsigned char)p.velocity});
+                events.insert(events.end(),{(unsigned char)(144+channel),(unsigned char)n.pitch,(unsigned char)p.velocity});
                 delta(events,end-begin);
-                events.insert(events.end(),{130,(unsigned char)n.pitch,0});
+                events.insert(events.end(),{(unsigned char)(128+channel),(unsigned char)n.pitch,0});
                 last=end; hasNotes=true;
             }
             track(events,last);
@@ -176,7 +176,7 @@ inline Bytes midi(const Project &p, double host) {
                         if (std::binary_search(other.begin(), other.end(), n)) continue;
                         delta(events, now - last);
                         last = now;
-                        events.push_back(pass ? 144 : 128);
+                        events.push_back((pass ? 144 : 128) + channel);
                         events.push_back(n);
                         events.push_back(pass ? p.velocity : 0);
                         hasNotes = true;
@@ -188,7 +188,7 @@ inline Bytes midi(const Project &p, double host) {
                 double start = std::max(b.start, p.from), end = std::min(b.end, p.to > 0 ? p.to : p.length);
                 if (end <= start || tick(end) <= tick(start)) continue;
                 if (tick(start) > previousEnd) change(previousEnd, {});
-                change(tick(start), channel ? Notes{b.low} : b.notes);
+                change(tick(start), channel ? (b.low >= 0 ? Notes{b.low} : Notes{}) : b.notes);
                 previousEnd = tick(end);
             }
             change(previousEnd, {});
@@ -199,7 +199,7 @@ inline Bytes midi(const Project &p, double host) {
             double start = std::max(b.start, p.from), end = std::min(b.end, p.to > 0 ? p.to : p.length);
             if (end <= start)
                 continue;
-            auto notes = channel ? Notes{b.low} : b.notes;
+            auto notes = channel ? (b.low >= 0 ? Notes{b.low} : Notes{}) : b.notes;
             if (notes.empty()) continue;
             hasNotes = true;
             const unsigned onset = std::max(last, tick(start));

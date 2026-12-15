@@ -54,6 +54,9 @@ struct Monitor {
 struct LeadNote { double start, end; int pitch; };
 struct Project {
     std::vector<LeadNote> melody;
+    // Empty can mean an intentional rest. Legacy projects use chord-derived bass.
+    bool separateBass = false;
+    std::vector<LeadNote> bassLine;
     bool includeHarmony=true, includeMelody=false;
     Monitor monitor;
     double length = 0, bpm = 0, offset = 0;

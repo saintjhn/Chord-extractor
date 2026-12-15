@@ -288,6 +288,20 @@ int main() {
     assert(restore(serialize(tracks,"demo.wav",true,65),restoredTracks,path,high,value));
     assert(restoredTracks.monitor.level[3]==56 && restoredTracks.monitor.solo==8);
     assert(midi(restoredTracks,120)==midi(tracks,120));
+    Project split = tracks;
+    split.hybrid = split.separateBass = true;
+    split.includeHarmony = split.includeMelody = false;
+    assert(midi(split,120).empty()); // No root during a bass rest
+    raw.chords={{0,.2,0,0,-1,.8,{30,60}}, {.2,.4,0,0,-1,.8,{30,64}},
+                {.4,.5,0,0,-1,.8,{37}}, {.6,.8,0,0,-1,.8,{30}}, {.8,1,0,0,-1,.8,{42}}};
+    split.bassLine=dsp::lowerVoice(raw,{},.08);
+    assert(split.bassLine.size()==3 && split.bassLine[0].end==.4 && split.bassLine[1].start==.6);
+    auto bassBytes=midi(split,120);
+    assert(std::count(bassBytes.begin(),bassBytes.end(),0x91)==3);
+    assert(restore(serialize(split,"demo.wav",true,65),restoredTracks,path,high,value));
+    assert(restoredTracks.separateBass && midi(restoredTracks,120)==bassBytes);
+    split.transpose=2;
+    assert(renderLead(split,true).back().pitch==44);
     tracks.includeHarmony=tracks.bass=false;
     assert(saveMidi("lead.mid",tracks,120));
     tracks.includeMelody=false;

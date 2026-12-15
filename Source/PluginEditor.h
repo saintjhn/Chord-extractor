@@ -259,7 +259,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         }
         g.box(col(3),y,col(9)-col(3)-4,34,RGB(20,25,36));
         g.text(col(3)+6,y,col(9)-col(3)-16,34,lane==3?"MELODY    Click: draw / retune    Right: erase":lane==2?
-            "BASS    Click row to set bass pitch class":"PIANO ROLL    Click notes to edit    Ctrl + click to select",colors[lane]);
+            (p.separateBass ? "BASS    Click: draw / retune    Right: erase" : "BASS    Click row to set bass pitch class"):"PIANO ROLL    Click notes to edit    Ctrl + click to select",colors[lane]);
         monitorButton(9,std::to_string(m.shift)+" ms",[&m]{m.shift=0;},m.shift!=0);
         monitorButton(10,"Loop",[&m]{m.loop=!m.loop;},m.loop);
         monitorButton(11,"Full loop",[&m]{m.begin=m.end=0;});
@@ -393,17 +393,18 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         if(py>=274) t-=p.monitor.shift*.001;
         if (py < 210 || py >= height - 196 || t < 0 || t >= p.length)
             return;
-        if(py>=274 && lane==3){
+        if(py>=274 && (lane==3 || (lane==2 && p.separateBass))){
+            auto &line = lane==2 ? p.bassLine : p.melody;
             int pitch=std::clamp(note(py)-p.transpose-12*(p.octave-4),0,127);
-            auto it=std::lower_bound(p.melody.begin(),p.melody.end(),t,
+            auto it=std::lower_bound(line.begin(),line.end(),t,
                 [](const LeadNote &n,double pos){return n.end<=pos;});
             checkpoint(p);
-            if(it!=p.melody.end() && it->start<=t){
-                if(right)p.melody.erase(it);
+            if(it!=line.end() && it->start<=t){
+                if(right)line.erase(it);
                 else it->pitch=pitch;
             }else if(!right){
-                double end=std::min(it==p.melody.end()?p.length:it->start,t+60./tempo(p));
-                if(end>t)p.melody.insert(it,{t,end,pitch});
+                double end=std::min(it==line.end()?p.length:it->start,t+60./tempo(p));
+                if(end>t)line.insert(it,{t,end,pitch});
             }
             s.publish();
             return;

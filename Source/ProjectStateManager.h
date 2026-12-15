@@ -24,6 +24,10 @@ inline std::string serialize(const Project &p, const std::filesystem::path &path
      <<" "<<m.blend<<" "<<m.shift<<" "<<m.loop<<" "<<m.begin<<" "<<m.end<<"\n";
     s<<"Tracks "<<m.level[3]<<" "<<p.includeHarmony<<" "<<p.includeMelody<<" "<<p.melody.size()<<"\n";
     for(auto n:p.melody)s<<n.start<<" "<<n.end<<" "<<n.pitch<<"\n";
+    if (p.separateBass) {
+        s << "BassLine " << p.bassLine.size() << "\n";
+        for (auto n : p.bassLine) s << n.start << " " << n.end << " " << n.pitch << "\n";
+    }
     return s.str();
 }
 inline bool restore(std::string text, Project &p, std::filesystem::path &path, bool &high, int &volume) {
@@ -87,6 +91,20 @@ inline bool restore(std::string text, Project &p, std::filesystem::path &path, b
             if(!(s>>n.start>>n.end>>n.pitch) || n.start<last || n.end<=n.start ||
                 n.end>p.length || n.pitch<0 || n.pitch>127)return false;
             p.melody.push_back(n); last=n.end;
+        }
+    }
+    p.separateBass = false;
+    p.bassLine.clear();
+    if (s >> option) {
+        if (option != "BassLine" || !p.hybrid || !(s >> count) || count > 100000) return false;
+        p.separateBass = true;
+        double last = 0;
+        for (size_t i = 0; i < count; ++i) {
+            LeadNote n;
+            if (!(s >> n.start >> n.end >> n.pitch) || n.start < last || n.end <= n.start ||
+                n.end > p.length || n.pitch < 0 || n.pitch > 127) return false;
+            p.bassLine.push_back(n);
+            last = n.end;
         }
     }
     return true;

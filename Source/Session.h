@@ -13,7 +13,7 @@ struct Playback {
     int velocity;
     bool neural;
     Monitor monitor;
-    std::vector<LeadNote> melody;
+    std::vector<LeadNote> melody, bassLine;
 };
 struct Session {
 #ifdef CE_CAPTURE
@@ -46,7 +46,8 @@ struct Session {
     }
     void publish() {
         auto next = std::make_unique<Playback>(
-            Playback{audio, render(p), p.length, p.sync ? tempo(p) : 0, p.velocity, p.neural, p.monitor, renderLead(p)});
+            Playback{audio, render(p), p.length, p.sync ? tempo(p) : 0, p.velocity, p.neural, p.monitor, renderLead(p),
+                     p.bass && p.separateBass ? renderLead(p,true) : std::vector<LeadNote>{}});
         snapshots.push_back(std::move(next));
         current.store(snapshots.back().get());
         if (!readers.load())
@@ -100,6 +101,8 @@ struct Session {
                         if (!recover) {
                             if (analyse) {
                                 p.melody=std::move(result.melody);
+                                p.separateBass=result.separateBass;
+                                p.bassLine=std::move(result.bassLine);
                                 p.includeHarmony=true;
                                 p.includeMelody=!p.melody.empty();
                                 p.monitor.solo=0;
@@ -187,7 +190,7 @@ struct Session {
         auto gain = volume.load() * .01;
         // Find the initial intervals once per buffer. Re-seek only on loop wrap.
         std::vector<Block>::const_iterator it;
-        std::vector<LeadNote>::const_iterator top;
+        std::vector<LeadNote>::const_iterator top, bottom;
         bool seekEvents=true;
         for (int j = 0; j < frames; j++) {
             double left = 0, right = 0;
@@ -204,9 +207,11 @@ struct Session {
                         auto past=[](const auto &event,double t){return event.end<=t;};
                         it=std::lower_bound(s->blocks.cbegin(),s->blocks.cend(),cursor,past);
                         top=std::lower_bound(s->melody.cbegin(),s->melody.cend(),cursor,past);
+                        bottom=std::lower_bound(s->bassLine.cbegin(),s->bassLine.cend(),cursor,past);
                         seekEvents=false;
                     }else{
                         while(it!=s->blocks.cend() && it->end<=cursor)++it;
+                        while(bottom!=s->bassLine.cend() && bottom->end<=cursor)++bottom;
                         while(top!=s->melody.cend() && top->end<=cursor)++top;
                     }
                     if (it != s->blocks.end() && cursor >= it->start) {
@@ -242,6 +247,13 @@ struct Session {
                         double signal=midiGain*(notes*m.gain(1)+bass*m.gain(2));
                         left+=signal;
                         right+=signal;
+                    }
+                    if(bottom!=s->bassLine.end() && cursor>=bottom->start) {
+                        double t=cursor-bottom->start;
+                        double v=.5*midiGain*m.gain(2)*s->velocity/127.*
+                            std::min({1.,t*100,(bottom->end-cursor)*40})*
+                            sin(angular[bottom->pitch]*t/(step*rate));
+                        left+=v; right+=v;
                     }
                     if(top!=s->melody.end() && cursor>=top->start) {
                         double t=cursor-top->start;

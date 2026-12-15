@@ -17,6 +17,8 @@ struct PianoRollViewer : WaveformViewer {
                 high = std::max(high, m);
             }
         }
+        auto bass = p.bass && p.separateBass ? renderLead(p,true) : std::vector<LeadNote>{};
+        for(auto n:bass){low=std::min(low,n.pitch); high=std::max(high,n.pitch);}
         auto lead=renderLead(p);
         for(auto n:lead){low=std::min(low,n.pitch); high=std::max(high,n.pitch);}
         for (int m = low; m <= high; m++) {
@@ -47,6 +49,10 @@ struct PianoRollViewer : WaveformViewer {
                 key(m, p.neural?RGB(100,190,255):mint);
             if (b.low >= 0)
                 key(b.low, RGB(255, 190, 100));
+        }
+        for(auto n:bass){
+            int a=clip(n.start), b=clip(n.end);
+            if(b>a)g.box(a,y(n.pitch),std::max(1,b-a-1),std::max(2,y(n.pitch-1)-y(n.pitch)-1),RGB(255,190,100));
         }
         for(auto n:lead){
             int a=clip(n.start), b=clip(n.end);

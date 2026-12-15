@@ -1,4 +1,5 @@
 #undef NDEBUG
+#include "AudioAnalysisEngine.h"
 #include "Neural.h"
 #include "MidiGenerationEngine.h"
 #include <cassert>
@@ -42,6 +43,11 @@ int main(int argc, char **argv) {
             assert(full.length == song->length() &&
                    windows - previous == int(ceil(full.length * 22050 / 32768)));
             assert(saveMidi("song.mid", full, 130));
+            auto hybrid = dsp::analyse(*song, true, stop, nullptr, &full);
+            hybrid.bass = true;
+            hybrid.melody = upperVoice(full);
+            hybrid.includeMelody = true;
+            assert(saveMidi("hybrid-check.mid", hybrid, 130));
             std::cout << full.length << " s, " << windows - previous << " windows, " << full.chords.size()
                       << " blocks, last " << full.chords.back().end << std::endl;
         }
