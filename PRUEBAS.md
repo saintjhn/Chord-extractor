@@ -1,3 +1,9 @@
+# 0.2.2 · bloque 4
+
+En el motor de audio se probaron 44,1, 48 y 96 kHz con bloques de 512 muestras. Se comparó la mezcla al 50 % con la suma ponderada de las dos fuentes desde 0, 4,5 y 9,95 s de un archivo de 10 s. La tolerancia por muestra fue 0,000001. Se comprobó que la mezcla funciona en tiempo de fuente incluso con BPM de proyecto 150 y BPM de origen 120. Se verificaron los extremos de mezcla, volumen de notas a cero, solo, mute y restauración del estado.
+
+El bucle de 1 a 1,1 s se ejecutó durante 512 000 muestras por frecuencia con tolerancia de posición de 0,0000001 s. Con ajuste de +100 ms, Mido leyó la primera nota de ambas pistas en el tick 96 a 120 BPM de origen y 480 PPQ. El modo Host escala los tiempos de reproducción al tempo del proyecto. Se verificó también el recorte de −100 ms. Estas pruebas no miden latencia del dispositivo ni garantizan sincronización con el transporte de FL Studio.
+
 # 0.2.1 · bloque 3
 
 Se comparó la fundamental y la cualidad en el punto medio de cada evento de referencia. Se usaron dos piezas sintéticas en dos mezclas cada una. Las versiones de una misma pieza comparten etiquetas. Estas mediciones no estiman la precisión general sobre canciones comerciales.

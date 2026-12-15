@@ -3,8 +3,8 @@
 #include <set>
 struct PianoRollViewer : WaveformViewer {
     int low = 36, high = 84;
-    int y(int m) const { return 274 + (high - m) * (height - 429) / (high - low + 1); }
-    int note(int py) const { return high - (py - 274) * (high - low + 1) / (height - 429); }
+    int y(int m) const { return 274 + (high - m) * (height - 470) / (high - low + 1); }
+    int note(int py) const { return high - (py - 274) * (high - low + 1) / (height - 470); }
     void paint(Canvas g, const Project &p, const std::vector<Block> &blocks,
                const std::set<int> &selected) {
         low = std::max(0, (p.octave + 1) * 12 + p.transpose - 18);

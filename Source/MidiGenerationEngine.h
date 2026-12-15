@@ -11,7 +11,7 @@ inline std::vector<Block> render(const Project &p) {
     std::vector<Block> blocks;
     Notes previous;
     double unit = p.grid ? 240. / tempo(p) / p.grid : 0;
-    auto snap = [&](double t) { return unit ? p.offset + round((t - p.offset) / unit) * unit : t; };
+    auto snap = [&](double t) { return (unit ? p.offset + round((t - p.offset) / unit) * unit : t) + p.monitor.shift*.001; };
     for (auto &c : p.chords) {
 
         double start = std::max(0., snap(c.start)), end = std::min(p.length, snap(c.end));

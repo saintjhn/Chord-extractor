@@ -93,7 +93,21 @@ void exercise(HWND child, IComponent *component, const char *file, std::string m
     Sleep(400);
     Memory restored;
     assert(component->getState(&restored) == kResultOk && state.data == restored.data);
-    click(155, 529);
+    click(200,490); // blend 50 -> 60
+    click(365,490); // source solo
+    click(845,490); // full-length loop
+    Memory monitor;
+    assert(component->getState(&monitor)==kResultOk);
+    Project check;
+    std::filesystem::path filePath;
+    bool high;
+    int volume;
+    assert(restore(std::string(monitor.data.begin()+4,monitor.data.end()),check,filePath,high,volume));
+    assert(check.monitor.blend==60 && check.monitor.loop && check.monitor.solo==1);
+    click(365,490);
+    click(130,490); // A
+    click(130,490); // B
+    click(50,490); // mix
 }
 
 int main(int argc, char **argv) {

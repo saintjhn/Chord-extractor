@@ -41,7 +41,18 @@ struct ChordBlock {
         return s;
     }
 };
+struct Monitor {
+    int level[3] = {100,100,100};
+    int mute=0, solo=0, blend=50, shift=0;
+    bool loop=false;
+    double begin=0,end=0;
+    double gain(int i) const {
+        int bit=1<<i;
+        return (mute&bit) || (solo && !(solo&bit)) ? 0. : .01*level[i];
+    }
+};
 struct Project {
+    Monitor monitor;
     double length = 0, bpm = 0, offset = 0;
     int key = -1, meter = 0;
     std::vector<ChordBlock> chords;

@@ -210,4 +210,66 @@ int main() {
             assert(*std::max_element(left, left + 512) > .01);
             assert(std::abs(s.position.load() - 2 - 512 / rate) < 1e-8);
         }
+    Session mix;
+    mix.audio=std::make_shared<Audio>(a);
+    mix.p.length=10;
+    mix.p.bpm=120;
+    mix.host=150;
+    mix.p.sync=true;
+    mix.p.bass=true;
+    mix.p.chords={{0,10,0,0,0}};
+    auto &m=mix.p.monitor;
+    auto read=[&](int mode,double at,double rate) {
+        mix.publish();
+        mix.seek=at;
+        mix.mode=mode;
+        mix.process(outputs,2,512,rate);
+        assert(std::abs(mix.position.load()-at-512/rate)<1e-8);
+        return std::vector<float>(left,left+512);
+    };
+    for(double rate:{44100.,48000.,96000.}) {
+        for(double at:{0.,4.5,9.95}) {
+            m={};
+            auto source=read(4,at,rate), synth=read(5,at,rate), both=read(3,at,rate);
+            m.solo=2;
+            auto upper=read(5,at,rate);
+            m.solo=4;
+            auto low=read(5,at,rate);
+            m.mute=4;
+            auto muted=read(3,at,rate);
+            for(int j=0;j<512;j++) {
+                assert(std::abs(both[j]-.5*(source[j]+synth[j]))<1e-6);
+                assert(std::abs(synth[j]-upper[j]-low[j])<1e-6);
+                assert(muted[j]==0);
+            }
+            m={};
+            m.blend=0;
+            assert(read(3,at,rate)==source);
+            m.blend=100;
+            assert(read(3,at,rate)==synth);
+            m.level[1]=0;
+            assert(read(5,at,rate)==low);
+        }
+        m={};
+        m.loop=true;
+        m.begin=1.;
+        m.end=1.1;
+        mix.publish();
+        mix.mode=3;
+        mix.seek=1.;
+        for(int i=0;i<1000;i++) mix.process(outputs,2,512,rate);
+        double expected=1.+(512000%int(rate/10))/rate;
+        assert(std::abs(mix.position.load()-expected)<1e-7);
+    }
+    m.shift=100;
+    m.level[2]=67;
+    m.solo=4;
+    assert(render(mix.p).front().start==.1);
+    assert(saveMidi("shift.mid",mix.p,150));
+    Project savedMix;
+    assert(restore(serialize(mix.p,"a.wav",true,65),savedMix,path,high,value));
+    assert(savedMix.monitor.shift==100 && savedMix.monitor.loop && savedMix.monitor.end==1.1 &&
+           savedMix.monitor.solo==4 && savedMix.monitor.level[2]==67);
+    m.shift=-100;
+    assert(render(mix.p).front().end==9.9);
 }

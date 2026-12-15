@@ -93,6 +93,7 @@ struct ChordEditor {
             Project copy = p;
             copy.transpose = 0;
             copy.grid = 0;
+            copy.monitor.shift=0;
             for (auto &b : render(copy))
                 if (b.start == c.start)
                     c.custom = b.notes;

@@ -2,7 +2,20 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Versión experimental 0.2.1 · bloque 3
+## Versión experimental 0.2.2 · bloque 4
+
+### Comparar el original y la transcripción
+
+Carga un archivo, selecciona Hybrid, pulsa Analyze y activa Bass track para escuchar el bajo separado. Los proyectos anteriores conservan sus notas. No hace falta reinstalar Basic Pitch si ya funciona.
+
+- **Play Mix** reproduce las dos fuentes desde el mismo cursor. **MIDI 50%** regula la proporción. Al 0 % solo suena el audio y al 100 % solo el MIDI. Haz clic para avanzar diez puntos o usa la rueda para ajustar de uno en uno.
+- **A / B** alterna entre A Audio y B MIDI sin reiniciar el cursor. Play Mix y A/B siempre siguen los segundos del audio. Play MIDI por separado sí admite el cambio de velocidad del modo Host.
+- **Audio, Notes y Bass** tienen niveles independientes. Usa la rueda o pulsa para avanzar diez puntos. **S** permite escuchar una o varias partes en exclusiva. **M** silencia incluso una parte en solo. La pista Bass requiere Bass track y un modo de acordes. AI Notes usa únicamente Notes. Los niveles, la mezcla y los silencios son de escucha y no cambian la velocidad MIDI exportada.
+- **Loop** activa o desactiva la repetición. En la forma de onda usa Mayús + clic izquierdo para el inicio y Mayús + clic derecho para el final. Las dos marcas verdes delimitan el intervalo. **Full loop** restablece la canción completa. El bucle no altera el rango de exportación.
+- **0 ms** desplaza notas y bajo después de cuantizar. Rueda para pasos de 1 ms, Ctrl + rueda para 10 ms y clic para volver a cero. Si el MIDI suena tarde, usa valores negativos. El límite es ±500 ms. Afecta al piano roll, la escucha y el archivo MIDI. Los símbolos conservan su posición de análisis. El material fuera del archivo o del rango elegido se recorta.
+- Guarda el proyecto para conservar estos controles. En un corte de bucle abrupto puede oírse un clic. El transporte del plugin sigue siendo independiente de la Playlist.
+
+### Modos de análisis
 
 **Hybrid** combina la transcripción local de Basic Pitch con el perfil espectral y las plantillas de acordes. Si ya instalaste el modelo en 0.2.0 puedes conservarlo. Selecciona Fast Mode → High Accuracy → AI Notes → **Hybrid**, pulsa Analyze y comprueba el mensaje **Hybrid chords ready**. Prueba Grid Off y activa Bass track para exportar el bajo por separado. Los segmentos N con bajo pueden conservar una nota grave aunque falte evidencia armónica. Un bajo sostenido atraviesa cambios de acorde sin volver a dispararse en el MIDI.
 
@@ -32,7 +45,7 @@ Con Bass track desactivado se escribe MIDI tipo 0, con tempo y notas en una sola
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.2.1
+## Descargas · v0.2.2
 
 | Archivo | Uso |
 | --- | --- |
@@ -89,7 +102,7 @@ Descarga [ONNX Runtime CPU 1.22.1 x64](https://github.com/microsoft/onnxruntime/
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.2.1 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.2.2 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 

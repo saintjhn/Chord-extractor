@@ -11,6 +11,7 @@ struct Playback {
     double length, scale;
     int velocity;
     bool neural;
+    Monitor monitor;
 };
 struct Session {
     std::recursive_mutex lock;
@@ -36,7 +37,7 @@ struct Session {
     }
     void publish() {
         auto next = std::make_unique<Playback>(
-            Playback{audio, render(p), p.length, p.sync ? tempo(p) : 0, p.velocity, p.neural});
+            Playback{audio, render(p), p.length, p.sync ? tempo(p) : 0, p.velocity, p.neural, p.monitor});
         snapshots.push_back(std::move(next));
         current.store(snapshots.back().get());
         if (!readers.load())
@@ -126,15 +127,25 @@ struct Session {
             cursor = request;
         double bpm = host.load();
         double step = (s && play == 2 && s->scale > 0 && bpm > 0 ? bpm / s->scale : 1) / rate;
+        const Monitor m=s?s->monitor:Monitor{};
+        double lo=m.begin, hi=m.end>0?m.end:(s?s->length:0.);
+        bool loop=m.loop && hi-lo>=.00999;
+        if(play && loop && (cursor<lo || cursor>=hi)) cursor=lo;
+        // Modes 3/4/5 share source seconds, independent of host tempo.
+        double audioGain=m.gain(0)*(play==3?1.-m.blend*.01:1.);
+        double midiGain=(play==3?m.blend*.01:1.);
         auto gain = volume.load() * .01;
         for (int j = 0; j < frames; j++) {
             double left = 0, right = 0;
             if (s && play && cursor < s->length) {
-                if (play == 1 && s->audio) {
+                if ((play==1 || play==3 || play==4) && s->audio) {
                     left = s->audio->sample(cursor, 0);
                     right = s->audio->sample(cursor, 1);
                 }
-                if (play == 2) {
+                left*=audioGain;
+                right*=audioGain;
+                if (play == 2 || play==3 || play==5) {
+                    double notes=0, bass=0;
                     auto it = std::lower_bound(s->blocks.begin(), s->blocks.end(), cursor,
                                                [](const Block &b, double t) { return b.end <= t; });
                     if (it != s->blocks.end() && cursor >= it->start) {
@@ -153,24 +164,30 @@ struct Session {
                                             contains(*(it - 1));
                                 bool continues = it + 1 != s->blocks.end() && (it + 1)->start == it->end &&
                                                  contains(*(it + 1));
-                                left += tone(n) * std::min({1., held ? 1. : t * 250,
+                                notes += tone(n) * std::min({1., held ? 1. : t * 250,
                                                             continues ? 1. : (it->end - cursor) * 250});
                             }
-                            right = left *= s->velocity / 127. / std::max<size_t>(5, it->notes.size());
+                            notes *= s->velocity / 127. / std::max<size_t>(5, it->notes.size());
                         } else {
                             for (int n : it->notes)
-                                left += tone(n);
+                                notes += tone(n);
                             if (it->low >= 0)
-                                left += tone(it->low);
-                            right = left *= std::min({1., t * 100, (it->end - cursor) * 40}) * s->velocity /
-                                            127. / (it->notes.size() + 1);
+                                bass = tone(it->low);
+                            double envelope = std::min({1., t * 100, (it->end - cursor) * 40}) * s->velocity /
+                                            127.;
+                            notes *= envelope / (it->notes.size()+1);
+                            bass *= envelope * .5;
                         }
+                        double signal=midiGain*(notes*m.gain(1)+bass*m.gain(2));
+                        left+=signal;
+                        right+=signal;
                     }
                 }
                 cursor += step;
+                if(loop && cursor>=hi-1e-10) cursor=lo+std::max(0.,cursor-hi);
             }
             for (int c = 0; c < channels; c++)
-                output[c][j] = float(gain * (c ? right : left));
+                output[c][j] = float(std::clamp(gain * (c ? right : left),-1.,1.));
         }
         if (s && play && cursor >= s->length) {
             mode.compare_exchange_strong(play, 0);
