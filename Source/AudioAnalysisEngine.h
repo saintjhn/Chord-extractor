@@ -39,7 +39,7 @@ struct Frame {
     int subMidi = -1;
     bool silent = false;
 };
-inline Frame spectrum(const Audio &a, double time, bool high) {
+inline Frame spectrum(const Audio &a, double time, bool high, double tuning = 0, Complex *votes = nullptr) {
     int stride = std::max(1, int(a.rate / 11025));
     double rate = double(a.rate) / stride;
     int count = high ? 4096 : 2048, n = count * 2;
@@ -64,6 +64,10 @@ inline Frame spectrum(const Audio &a, double time, bool high) {
                                    [](float v) { return std::abs(v) < 1e-6f; });
     }
     double peak = 0;
+    double strongest = 0;
+    if (votes)
+        for (int i = int(180*n/rate); i < n/2 && i*rate/n < 1200; ++i)
+            strongest = std::max(strongest, abs(x[i]));
     std::array<double, 128> strength{};
     for (int i = 2; i < n / 2 - 1 && i * rate / n < 1650; i++) {
         double l = abs(x[i - 1]), v = abs(x[i]), r = abs(x[i + 1]);
@@ -71,6 +75,9 @@ inline Frame spectrum(const Audio &a, double time, bool high) {
             continue;
         double hz = (i + .5 * (l - r) / (l + r - 2 * v)) * rate / n;
         double pitch = 69 + 12 * log2(hz / 440);
+        if (votes && strongest > 0 && hz >= 180 && hz < 1200 && v >= strongest*.25)
+            *votes += std::polar(v / strongest, 2*pi*pitch);
+        pitch -= tuning;
         int note = int(round(pitch));
         if (note < 28 || note > 96)
             continue;
@@ -181,11 +188,29 @@ inline std::vector<LeadNote> lowerVoice(const Project &notes, const std::vector<
     }
     return result;
 }
+// Estimate a single offset in semitones from a bounded sample of the recording.
+inline double estimateTuning(const Audio &a, const std::atomic<bool> &cancel) {
+    constexpr int probes = 12;
+    Complex direction{};
+    int supported = 0;
+    for (int i = 0; i < probes && !cancel; ++i) {
+        Complex votes{};
+        spectrum(a, a.length()*(i+.5)/probes, true, 0, &votes);
+        const double magnitude = abs(votes);
+        if (magnitude < 1.4) continue;
+        direction += votes / magnitude;
+        ++supported;
+    }
+    if (supported < 6 || abs(direction) < .85*supported) return 0;
+    const double offset = arg(direction)/(2*pi);
+    return std::abs(offset) >= .08 && std::abs(offset) <= .40 ? offset : 0;
+}
 inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cancel, std::atomic<int> *progress = nullptr, const Project *notes = nullptr) {
     Project p;
     p.length = a.length();
     p.hybrid = notes != nullptr;
     detectBeat(a, p);
+    const double tuning = high && !notes ? estimateTuning(a,cancel) : 0;
     double hop = high ? .08 : .16;
     std::vector<Frame> frames;
     Profile total{};
@@ -193,7 +218,7 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
         if (cancel)
             return {};
         if (progress) *progress = notes ? 80 + int(15*t/p.length) : int(80*t/p.length);
-        auto f = spectrum(a, t, high);
+        auto f = spectrum(a, t, high, tuning);
         for (int i = 0; i < 12; i++)
             total[i] += f.chroma[i];
         frames.push_back(f);

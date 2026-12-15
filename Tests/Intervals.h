@@ -5,6 +5,20 @@
 #include <cassert>
 
 inline void testIntervals() {
+    Audio tuningAudio;
+    tuningAudio.rate = 16000;
+    tuningAudio.stereo.resize(2*tuningAudio.rate);
+    std::atomic<bool> cancelTuning{false};
+    assert(dsp::estimateTuning(tuningAudio,cancelTuning) == 0);
+    for (double offset : {0., -.30, .30}) {
+        for (int i = 0; i < tuningAudio.rate; ++i) {
+            double sample = 0;
+            for (int midi : {60,64,67})
+                sample += .1*std::sin(2*dsp::pi*440*std::exp2((midi+offset-69)/12)*i/tuningAudio.rate);
+            tuningAudio.stereo[2*i] = tuningAudio.stereo[2*i+1] = float(sample);
+        }
+        assert(std::abs(dsp::estimateTuning(tuningAudio,cancelTuning)-offset) < .025);
+    }
     Project arp, sequence;
     arp.length=.75;
     arp.hybrid=arp.separateBass=true;
