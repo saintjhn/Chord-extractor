@@ -1,3 +1,7 @@
+# 0.6.0-alpha.6 · bajo Hybrid y cuantización
+
+Comprobar el bajo con cortes y notas sostenidas. Comparar la exportación con Grid Off, negras, corcheas y semicorcheas. Las pruebas de regresión cubren transitorios graves, pausas, canales en contrafase y notas cortas. La validación en FL Studio sigue pendiente.
+
 # 0.6.0-alpha.5 · sincronización MIDI
 
 Tests/Timing.h interpreta los eventos MIDI exportados y verifica sus posiciones a 480 PPQ en tres pistas. Simula una hora con eventos dispersos, silencios iniciales y finales, tempo fraccionario, selección parcial, notas que duran menos de un tick y cuantización con origen desplazado. Tests/core.cpp comprueba la posición del bucle tras 512 000 muestras por frecuencia en tiempo original y con el tempo del proyecto.

@@ -4,7 +4,9 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Versión de prueba 0.6.0-alpha.5 · sincronización MIDI
+## Versión de prueba 0.6.0-alpha.6 · bajo Hybrid y cuantización
+
+Hybrid corta el bajo en silencios confirmados y conserva la nota sostenida cuando aparece un grave fugaz. Si la cuantización borraría una nota, se mantiene el tiempo original de los eventos que coinciden en ese punto de la rejilla.
 
 Para superponer el MIDI al audio sin estirar en FL Studio, usa **FL**, **Grid Off** y **0 ms**. Importa las pistas juntas desde el mismo origen. Elige **Host** para adaptar los pulsos al proyecto u **Original** para conservar el tempo de la fuente. El MIDI usa un único tempo. Si hay automatización de tempo, la alineación puede variar.
 
@@ -103,7 +105,7 @@ Una pista seleccionada genera MIDI tipo 0. Varias pistas generan tipo 1 con pist
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.6.0-alpha.5
+## Descargas · v0.6.0-alpha.6
 
 | Archivo | Uso |
 | --- | --- |
@@ -161,7 +163,7 @@ Descarga [ONNX Runtime CPU 1.22.1 x64](https://github.com/microsoft/onnxruntime/
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.6.0-alpha.5 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.6.0-alpha.6 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 
