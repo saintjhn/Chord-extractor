@@ -10,11 +10,4 @@ CMakeUserPresets.json
 /dense.wav
 /dense.mp3
 __pycache__/
-/DatasetManager/build*/
 **/CE-Dataset-*/
-/DatasetManager/datasets/
-/DatasetManager/models/
-/DatasetManager/reports/
-/DatasetManager/**/*.wav
-/DatasetManager/**/*.mid
-/DatasetManager/**/*.midi
