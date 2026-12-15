@@ -2,7 +2,15 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Versión de prueba 0.6.0-alpha.1 · motor neuronal
+## Versión de prueba 0.6.0-alpha.2 · bajo independiente en Hybrid
+
+Para usar la nueva detección guarda una copia del proyecto, selecciona **Hybrid**, pulsa **Analyze** y activa **Bass track**. El nuevo análisis sustituye las ediciones anteriores. Comprueba **AI active**. Los proyectos de versiones anteriores mantienen el bajo asociado a los acordes hasta volver a analizar.
+
+La pista **Bass** usa las alturas y duraciones de las notas graves transcritas. Puede quedar en silencio durante un acorde. En la fila Bass, pulsa una nota para afinarla, un hueco para añadir una nota y el botón derecho para eliminar. Los cambios de acorde y las inversiones no reescriben esta pista. Desactiva Grid para conservar los cortes breves. La cuantización puede cerrar pausas.
+
+La exportación asigna acordes, bajo y melodía a los canales 1, 2 y 3 respectivamente. El bajo admite notas MIDI 21 a 52 antes de transponer. Se descartan eventos de menos de 55 ms. Las notas de menos de 145 ms o desde MIDI 48 requieren respaldo espectral. Puede omitir ataques reales o confundir una guitarra grave con el bajo.
+
+[Versión anterior 0.6.0-alpha.1](https://github.com/saintjhn/Chord-extractor/releases/tag/v0.6.0-alpha.1)
 
 Consulta el [diagnóstico de IA](DIAGNOSTICO-IA.md). Pulsa el indicador inferior tras analizar para copiar el informe. Para volver a la versión anterior descarga [0.5.0-rc1](https://github.com/saintjhn/Chord-extractor/releases/tag/v0.5.0-rc1).
 
@@ -73,7 +81,7 @@ Una pista seleccionada genera MIDI tipo 0. Varias pistas generan tipo 1 con pist
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.6.0-alpha.1
+## Descargas · v0.6.0-alpha.2
 
 | Archivo | Uso |
 | --- | --- |
@@ -130,7 +138,7 @@ Descarga [ONNX Runtime CPU 1.22.1 x64](https://github.com/microsoft/onnxruntime/
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.6.0-alpha.1 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.6.0-alpha.2 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 

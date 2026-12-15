@@ -1,3 +1,11 @@
+# 0.6.0-alpha.2 · bajo independiente
+
+El núcleo comprueba un silencio sin fundamental añadida, dos ataques de la misma altura, conservación de octava, transposición, canal 2 y restauración del proyecto. Los proyectos anteriores siguen usando el bajo de cada bloque.
+
+En el host de Windows bajo Wine se probaron ambos módulos con y sin las DLL de ONNX. La captura FX y la exportación MIDI pasaron a 44,1, 48 y 96 kHz. Para reproducir la comparación local, neural_test.exe admite la ruta a onnxruntime.dll, la del modelo y un WAV opcional. Exporta song.mid y hybrid-check.mid con referencia de 130 BPM.
+
+En una muestra de 13,846 s se verificaron duración, separación de canales y correspondencia entre inicios y finales MIDI. La entrada grave examinada pasó de 8,480 a 9,125 s respecto al MIDI anterior. El nuevo resultado dejó un hueco de 93 ms entre dos ataques de la misma altura. Son observaciones de una muestra sin anotaciones de referencia. La grabación y los MIDI privados quedan fuera del repositorio. Falta validar en FL Studio sobre Windows 10 y 11.
+
 # 0.6.0-alpha.1 · carga neuronal
 
 Pruebas con el anfitrión de Windows bajo Wine y un WAV de 13,85 segundos. En ambos VST3, con el modelo instalado y sin las DLL adyacentes, Hybrid recuperó el análisis mediante DSP (13 bloques). Tras copiar las DLL, ambos devolvieron Hybrid (18 bloques). AI Notes en el instrumento devolvió 78 bloques. Se verificaron los campos del proyecto, sin medir la precisión musical.
