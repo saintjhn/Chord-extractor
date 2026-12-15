@@ -7,6 +7,31 @@ struct Block {
     int low;
 };
 inline double tempo(const Project &p) { return p.bpm > 0 ? p.bpm : 120; }
+// Upper-voice estimate. Join sustained pitches before rejecting short transients.
+inline std::vector<LeadNote> upperVoice(const Project &raw) {
+    std::vector<LeadNote> result;
+    for (auto &frame:raw.chords) {
+        if(frame.custom.empty()) continue;
+        int n=frame.custom.back();
+        if(n<48 || n>100) continue;
+        if(!result.empty() && result.back().pitch==n && frame.start-result.back().end<.035)
+            result.back().end=frame.end;
+        else result.push_back({frame.start,frame.end,n});
+    }
+    result.erase(std::remove_if(result.begin(),result.end(),[](auto n){return n.end-n.start<.07;}),result.end());
+    return result;
+}
+inline std::vector<LeadNote> renderLead(const Project &p) {
+    std::vector<LeadNote> out;
+    double unit=p.grid?240./tempo(p)/p.grid:0;
+    auto snap=[&](double t){return std::clamp((unit?p.offset+round((t-p.offset)/unit)*unit:t)+p.monitor.shift*.001,0.,p.length);};
+    for(auto n:p.melody){
+        n.start=snap(n.start); n.end=snap(n.end);
+        n.pitch=std::clamp(n.pitch+p.transpose+12*(p.octave-4),0,127);
+        if(n.end>n.start) out.push_back(n);
+    }
+    return out;
+}
 inline std::vector<Block> render(const Project &p) {
     std::vector<Block> blocks;
     Notes previous;
@@ -94,7 +119,11 @@ inline void delta(Bytes &b, unsigned t) {
 }
 inline Bytes midi(const Project &p, double host) {
     const bool bassTrack = p.bass && !p.neural;
-    Bytes out = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, (unsigned char)(bassTrack ? 1 : 0), 0, (unsigned char)(bassTrack ? 3 : 1), 1, 224};
+    bool leadTrack=p.includeMelody && !p.melody.empty();
+    int count=int(p.includeHarmony)+int(bassTrack)+int(leadTrack);
+    if(!count) return {};
+    bool multi=count>1;
+    Bytes out = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, (unsigned char)(multi ? 1 : 0), 0, (unsigned char)(multi ? count+1 : 1), 1, 224};
     const bool seconds = !p.sync && p.lockSeconds && host > 0;
     const double tickTempo = seconds ? host : tempo(p);
     auto tick = [&](double s) { return unsigned(std::max(0., round((s - p.from) * tickTempo * 8))); };
@@ -110,11 +139,31 @@ inline Bytes midi(const Project &p, double host) {
     put(meta, unsigned(round(60000000 / ((p.sync || seconds) && host > 0 ? host : tempo(p)))), 3);
     if (p.meter)
         meta.insert(meta.end(), {0, 255, 88, 4, (unsigned char)p.meter, 2, 24, 8});
-    if (bassTrack) track(meta, 0);
+    if (multi) track(meta, 0);
     bool hasNotes = false;
     auto blocks = render(p);
-    for (int channel = 0; channel <= (bassTrack ? 1 : 0); channel++) {
-        Bytes events = bassTrack ? Bytes{} : meta;
+    for (int channel = 0; channel < 3; channel++) {
+        if(!(channel==0?p.includeHarmony:channel==1?bassTrack:leadTrack)) continue;
+        Bytes events = multi ? Bytes{} : meta;
+        if(leadTrack) {
+            std::string name=channel==0?(p.neural?"Notes":"Chords"):channel==1?"Bass":"Melody";
+            events.insert(events.end(),{0,255,3,(unsigned char)name.size()});
+            events.insert(events.end(),name.begin(),name.end());
+        }
+        if(channel==2){
+            unsigned last=0;
+            for(auto n:renderLead(p)){
+                auto begin=tick(std::max(p.from,n.start)),end=tick(std::min(p.to>0?p.to:p.length,n.end));
+                if(end<=begin)continue;
+                delta(events,begin-last);
+                events.insert(events.end(),{146,(unsigned char)n.pitch,(unsigned char)p.velocity});
+                delta(events,end-begin);
+                events.insert(events.end(),{130,(unsigned char)n.pitch,0});
+                last=end; hasNotes=true;
+            }
+            track(events,last);
+            continue;
+        }
         unsigned last = 0;
         // Preserve sustained pitches across changes in other voices.
         if (p.neural || (p.hybrid && channel == 1)) {

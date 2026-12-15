@@ -22,6 +22,8 @@ inline std::string serialize(const Project &p, const std::filesystem::path &path
     const auto &m=p.monitor;
     s<<"Monitor "<<m.level[0]<<" "<<m.level[1]<<" "<<m.level[2]<<" "<<m.mute<<" "<<m.solo
      <<" "<<m.blend<<" "<<m.shift<<" "<<m.loop<<" "<<m.begin<<" "<<m.end<<"\n";
+    s<<"Tracks "<<m.level[3]<<" "<<p.includeHarmony<<" "<<p.includeMelody<<" "<<p.melody.size()<<"\n";
+    for(auto n:p.melody)s<<n.start<<" "<<n.end<<" "<<n.pitch<<"\n";
     return s.str();
 }
 inline bool restore(std::string text, Project &p, std::filesystem::path &path, bool &high, int &volume) {
@@ -70,9 +72,21 @@ inline bool restore(std::string text, Project &p, std::filesystem::path &path, b
         if(option!="Monitor" || !(s>>m.level[0]>>m.level[1]>>m.level[2]>>m.mute>>m.solo
             >>m.blend>>m.shift>>m.loop>>m.begin>>m.end)) return false;
         for(int v:m.level) if(v<0 || v>100) return false;
-        if(m.mute<0 || m.mute>7 || m.solo<0 || m.solo>7 || m.blend<0 || m.blend>100 ||
+        if(m.mute<0 || m.mute>15 || m.solo<0 || m.solo>15 || m.blend<0 || m.blend>100 ||
            m.shift < -500 || m.shift>500 || m.begin<0 || m.end>p.length ||
            (m.end!=0 && m.end-m.begin<.00999) || (m.end==0 && m.begin!=0)) return false;
+    }
+    p.melody.clear(); p.includeHarmony=true; p.includeMelody=false;
+    if(s>>option){
+        if(option!="Tracks" || !(s>>p.monitor.level[3]>>p.includeHarmony>>p.includeMelody>>count)
+           || count>100000 || p.monitor.level[3]<0 || p.monitor.level[3]>100) return false;
+        double last=0;
+        for(size_t i=0;i<count;i++){
+            LeadNote n;
+            if(!(s>>n.start>>n.end>>n.pitch) || n.start<last || n.end<=n.start ||
+                n.end>p.length || n.pitch<0 || n.pitch>127)return false;
+            p.melody.push_back(n); last=n.end;
+        }
     }
     return true;
 }

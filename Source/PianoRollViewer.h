@@ -4,7 +4,7 @@
 struct PianoRollViewer : WaveformViewer {
     int low = 36, high = 84;
     int y(int m) const { return 274 + (high - m) * (height - 470) / (high - low + 1); }
-    int note(int py) const { return high - (py - 274) * (high - low + 1) / (height - 470); }
+    int note(int py) const { return high - ((py - 273) * (high - low + 1)-1) / (height - 470); }
     void paint(Canvas g, const Project &p, const std::vector<Block> &blocks,
                const std::set<int> &selected) {
         low = std::max(0, (p.octave + 1) * 12 + p.transpose - 18);
@@ -17,13 +17,15 @@ struct PianoRollViewer : WaveformViewer {
                 high = std::max(high, m);
             }
         }
+        auto lead=renderLead(p);
+        for(auto n:lead){low=std::min(low,n.pitch); high=std::max(high,n.pitch);}
         for (int m = low; m <= high; m++) {
             bool black = std::string(names[m % 12]).size() > 1;
-            g.box(54, y(m), width - 74, y(m - 1) - y(m) - 1, black ? RGB(22, 26, 37) : panel);
+            g.box(238, y(m), width - 258, y(m - 1) - y(m) - 1, black ? RGB(22, 26, 37) : panel);
             if (m % 12 == 0)
-                g.text(3, y(m) - 6, 46, 16, "C" + std::to_string(m / 12 - 1), muted);
+                g.text(192, y(m) - 6, 46, 16, "C" + std::to_string(m / 12 - 1), muted);
         }
-        auto clip = [&](double t) { return std::clamp(x(t), 54, width - 20); };
+        auto clip = [&](double t) { return std::clamp(x(t), 238, width - 20); };
         for (int i = 0; i < int(p.chords.size()); i++) {
             auto &c = p.chords[i];
             int px = clip(c.start), w = clip(c.end) - px;
@@ -42,9 +44,13 @@ struct PianoRollViewer : WaveformViewer {
                 g.box(px, y(m), std::max(0, w - 1), std::max(1, y(m - 1) - y(m) - 1), col);
             };
             for (int m : b.notes)
-                key(m, mint);
+                key(m, p.neural?RGB(100,190,255):mint);
             if (b.low >= 0)
                 key(b.low, RGB(255, 190, 100));
+        }
+        for(auto n:lead){
+            int a=clip(n.start), b=clip(n.end);
+            if(b>a)g.box(a,y(n.pitch),std::max(1,b-a-1),std::max(2,y(n.pitch-1)-y(n.pitch)-1),RGB(205,148,255));
         }
     }
 };

@@ -1,3 +1,9 @@
+# 0.3.0 · bloque 5
+
+CTest comprobó la unión de notas superiores sostenidas, el filtrado de un evento de 40 ms, el estado del mezclador, solo, silencio y exportación. En el ejemplo sintético de un segundo Mido leyó Chords (60, 64, 67), Bass (36) y Melody (72, 76) por los canales 1, 2 y 3. La exportación individual de Melody conservó ambas notas, canal 3 y duración. El algoritmo elige el tono más agudo activo entre las alturas aceptadas, descarta máximos fuera de MIDI 48–100, une repeticiones con menos de 35 ms de separación y descarta duraciones menores de 70 ms.
+
+El host Windows x64 bajo Wine abrió el VST3 con audio de 13,85 s, comprobó la restauración, activó el bajo, editó una nota de Melody, desactivó la exportación de acordes y comprobó el mezclador. Se probaron 44,1, 48 y 96 kHz. No existe referencia anotada de la melodía de esa grabación. Queda pendiente la comprobación en FL Studio sobre Windows real.
+
 # 0.2.2 · bloque 4
 
 En el motor de audio se probaron 44,1, 48 y 96 kHz con bloques de 512 muestras. Se comparó la mezcla al 50 % con la suma ponderada de las dos fuentes desde 0, 4,5 y 9,95 s de un archivo de 10 s. La tolerancia por muestra fue 0,000001. Se comprobó que la mezcla funciona en tiempo de fuente incluso con BPM de proyecto 150 y BPM de origen 120. Se verificaron los extremos de mezcla, volumen de notas a cero, solo, mute y restauración del estado.

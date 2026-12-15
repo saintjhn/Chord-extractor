@@ -93,8 +93,14 @@ void exercise(HWND child, IComponent *component, const char *file, std::string m
     Sleep(400);
     Memory restored;
     assert(component->getState(&restored) == kResultOk && state.data == restored.data);
+    if(mode=="hybrid") {
+        click(55,285); // bass
+        click(55,378); // melody
+        click(330,350); // draw or retune
+        click(160,194); // omit harmony from export
+    }
     click(200,490); // blend 50 -> 60
-    click(365,490); // source solo
+    click(120,140); // source solo
     click(845,490); // full-length loop
     Memory monitor;
     assert(component->getState(&monitor)==kResultOk);
@@ -103,8 +109,12 @@ void exercise(HWND child, IComponent *component, const char *file, std::string m
     bool high;
     int volume;
     assert(restore(std::string(monitor.data.begin()+4,monitor.data.end()),check,filePath,high,volume));
+    if(mode=="hybrid"){
+        assert(check.bass && check.includeMelody && !check.includeHarmony && !check.melody.empty());
+        std::cout<<"Melody events: "<<check.melody.size()<<std::endl;
+    }
     assert(check.monitor.blend==60 && check.monitor.loop && check.monitor.solo==1);
-    click(365,490);
+    click(120,140);
     click(130,490); // A
     click(130,490); // B
     click(50,490); // mix

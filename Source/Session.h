@@ -12,6 +12,7 @@ struct Playback {
     int velocity;
     bool neural;
     Monitor monitor;
+    std::vector<LeadNote> melody;
 };
 struct Session {
     std::recursive_mutex lock;
@@ -37,7 +38,7 @@ struct Session {
     }
     void publish() {
         auto next = std::make_unique<Playback>(
-            Playback{audio, render(p), p.length, p.sync ? tempo(p) : 0, p.velocity, p.neural, p.monitor});
+            Playback{audio, render(p), p.length, p.sync ? tempo(p) : 0, p.velocity, p.neural, p.monitor, renderLead(p)});
         snapshots.push_back(std::move(next));
         current.store(snapshots.back().get());
         if (!readers.load())
@@ -72,7 +73,9 @@ struct Session {
                         }
                     }
                     if (analyse && result.neural && fuseAI && !cancel) {
+                        auto top=upperVoice(result);
                         result = dsp::analyse(*a, true, cancel, &progress, &result);
+                        result.melody=std::move(top);
                         message = "Hybrid chords ready";
                     } else if (analyse && !result.neural && !cancel)
                         result = dsp::analyse(*a, accurate, cancel, &progress);
@@ -80,6 +83,10 @@ struct Session {
                     if (!cancel) {
                         if (!recover) {
                             if (analyse) {
+                                p.melody=std::move(result.melody);
+                                p.includeHarmony=true;
+                                p.includeMelody=!p.melody.empty();
+                                p.monitor.solo=0;
                                 p.neural = result.neural;
                                 p.hybrid = result.hybrid;
                                 p.from = p.to = 0;
@@ -181,6 +188,15 @@ struct Session {
                         double signal=midiGain*(notes*m.gain(1)+bass*m.gain(2));
                         left+=signal;
                         right+=signal;
+                    }
+                    auto top=std::lower_bound(s->melody.begin(),s->melody.end(),cursor,
+                        [](const LeadNote &n,double t){return n.end<=t;});
+                    if(top!=s->melody.end() && cursor>=top->start) {
+                        double t=cursor-top->start;
+                        double v=.32*midiGain*m.gain(3)*s->velocity/127.*
+                            std::min({1.,t*150,(top->end-cursor)*100})*
+                            sin(2*dsp::pi*440*exp2((top->pitch-69)/12.)*t/(step*rate));
+                        left+=v; right+=v;
                     }
                 }
                 cursor += step;

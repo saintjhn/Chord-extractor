@@ -2,7 +2,19 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Versión experimental 0.2.2 · bloque 4
+## Versión experimental 0.3.0 · bloque 5
+
+### Panel lateral y piano roll
+
+1. Carga audio y analiza con **Hybrid**. Si ya tienes instalado Basic Pitch no necesitas reinstalar el modelo. Guarda antes las ediciones anteriores. El análisis nuevo sustituye las notas.
+2. En **Tracks / Mixer**, pulsa **Chords** (menta), **Bass** (ámbar) o **Melody** (violeta) para elegir qué editar. Original controla la fuente de audio. Los controles de volumen, S y M afectan a la escucha. Melody estima la voz superior de Basic Pitch. Puede duplicar notas de acordes, recoger armónicos o perder una melodía interior. Utiliza M para silenciarla.
+3. En Melody haz clic en un hueco para añadir hasta un pulso, en una nota para cambiar la altura o con el botón derecho para eliminar. Ctrl + rueda sobre su intervalo modifica la duración en pasos de 25 ms, sin invadir la siguiente nota. Empieza con Grid Off y 0 ms. El modo Bass corrige la clase de altura del bajo del bloque y mantiene el registro de bajo configurado. No genera ritmos independientes del acorde.
+4. Los botones **MIDI** eligen las pistas para Export MIDI y Drag MIDI. El botón de Bass activa también su generación y escucha. Seleccionar Melody activa su exportación. Para obtener las tres pistas, activa los tres botones. En FL Studio importa Chords por canal 1, Bass por el 2 y Melody por el 3. Incluso sola la melodía mantiene el canal 3. Para exportar únicamente acordes desactiva los otros dos botones.
+5. AI Notes muestra la transcripción polifónica en azul. La estimación automática de melodía se obtiene en Hybrid. Los proyectos anteriores necesitan un nuevo análisis Hybrid para generar esa pista.
+
+### Evaluación de instrumentos
+
+Basic Pitch no etiqueta instrumentos. [MT3](https://github.com/magenta/mt3) ofrece transcripción multiinstrumental con T5X. Su código declara Apache 2.0, pero falta comprobar la licencia de los pesos concretos y validar una ruta de inferencia local Windows x64. MuScriptor mantiene restricciones de uso comercial en sus pesos. Ninguno se distribuye con esta versión.
 
 ### Comparar el original y la transcripción
 
@@ -19,7 +31,7 @@ Carga un archivo, selecciona Hybrid, pulsa Analyze y activa Bass track para escu
 
 **Hybrid** combina la transcripción local de Basic Pitch con el perfil espectral y las plantillas de acordes. Si ya instalaste el modelo en 0.2.0 puedes conservarlo. Selecciona Fast Mode → High Accuracy → AI Notes → **Hybrid**, pulsa Analyze y comprueba el mensaje **Hybrid chords ready**. Prueba Grid Off y activa Bass track para exportar el bajo por separado. Los segmentos N con bajo pueden conservar una nota grave aunque falte evidencia armónica. Un bajo sostenido atraviesa cambios de acorde sin volver a dispararse en el MIDI.
 
-La ponderación temporal reduce la influencia de adornos breves. No separa fuentes ni produce una pista de melodía independiente. En mezclas ambiguas puede haber cambios falsos, omisiones o inversiones incorrectas.
+La ponderación temporal reduce la influencia de adornos breves. La pista de melodía es una estimación MIDI sin separación de fuentes. En mezclas ambiguas puede haber cambios falsos, omisiones o inversiones incorrectas.
 
 ### Instalación y modo de notas individuales
 
@@ -39,13 +51,13 @@ Activa Bass track, deja Grid Off y selecciona **FL** con el BPM de tu proyecto. 
 
 El plugin admite la recepción de archivos físicos mediante OLE (CF_HDROP) y mantiene WM_DROPFILES. Arrastra un WAV o MP3 desde el Explorador de Windows o usa Load Audio. Los clips internos de un DAW pueden usar formatos propios.
 
-Con Bass track desactivado se escribe MIDI tipo 0, con tempo y notas en una sola pista. Con el bajo activado se usa tipo 1. Si no quedan notas después de aplicar el rango y la cuantización, se cancela la exportación. Prueba Export full song y Grid Off. Para importar en FL Studio abre el piano roll del instrumento de destino y usa File → Import MIDI file.
+Una pista seleccionada genera MIDI tipo 0. Varias pistas generan tipo 1 con pista de tempo. Si no quedan notas después de aplicar el rango y la cuantización, se cancela la exportación. Prueba Export full song y Grid Off. Para importar en FL Studio abre el piano roll del instrumento de destino y usa File → Import MIDI file.
 
 ### Recuperar exportaciones anteriores
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.2.2
+## Descargas · v0.3.0
 
 | Archivo | Uso |
 | --- | --- |
@@ -102,7 +114,7 @@ Descarga [ONNX Runtime CPU 1.22.1 x64](https://github.com/microsoft/onnxruntime/
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.2.2 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.3.0 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 

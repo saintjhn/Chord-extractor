@@ -1,6 +1,6 @@
 Unicode true
 Target amd64-unicode
-Name "Chord Extractor 0.2.2"
+Name "Chord Extractor 0.3.0"
 OutFile "ChordExtractor-Setup-x64.exe"
 RequestExecutionLevel admin
 InstallDir "$COMMONFILES64\VST3"

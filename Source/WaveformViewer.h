@@ -38,12 +38,12 @@ struct Canvas {
 struct WaveformViewer {
     int width = 1000, height = 660;
     double left = 0, span = 1;
-    int x(double t) const { return 54 + int((t - left) * (width - 74) / span); }
-    double time(int px) const { return left + span * (px - 54) / (width - 74); }
+    int x(double t) const { return 238 + int((t - left) * (width - 258) / span); }
+    double time(int px) const { return left + span * (px - 238) / (width - 258); }
     void draw(Canvas g, const Project &p, const Audio *a) {
-        g.box(54, 91, width - 74, 112, panel);
+        g.box(238, 91, width - 258, 112, panel);
         if (a)
-            for (int i = 54; i < width - 20; i++) {
+            for (int i = 238; i < width - 20; i++) {
                 size_t start = size_t(std::max(0., time(i)) * a->rate / 256);
                 size_t end = size_t(time(i + 1) * a->rate / 256) + 1;
                 float peak = 0;
@@ -53,12 +53,12 @@ struct WaveformViewer {
                 g.box(i, 147 - h, 1, 1 + 2 * h, RGB(81, 183, 174));
             }
         double bar = 60. / tempo(p) * (p.meter ? p.meter : 4);
-        int step = std::max(1, int(ceil(115. * span / bar / (width - 74))));
+        int step = std::max(1, int(ceil(115. * span / bar / (width - 258))));
         for (int j = std::max(0, int((left - p.offset) / bar)); j * bar + p.offset < left + span;
              j += step) {
             double t = j * bar + p.offset;
             int pos = x(t);
-            if (pos < 54)
+            if (pos < 238)
                 continue;
             g.box(pos, 90, 1, 113, RGB(60, 77, 92));
             g.text(pos + 4, 65, 112, 23,

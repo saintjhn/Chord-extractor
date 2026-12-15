@@ -272,4 +272,31 @@ int main() {
            savedMix.monitor.solo==4 && savedMix.monitor.level[2]==67);
     m.shift=-100;
     assert(render(mix.p).front().end==9.9);
+    Project raw;
+    raw.chords={{0,.3,0,0,-1,.8,{48,60,72}},{.3,.5,0,0,-1,.8,{60,72}},
+                {.5,.54,0,0,-1,.8,{84}},{.54,1,0,0,-1,.8,{76}}};
+    Project tracks;
+    tracks.length=1;
+    tracks.chords={{0,1,0,0,0}};
+    tracks.melody=upperVoice(raw);
+    assert(tracks.melody.size()==2 && tracks.melody.front().end==.5);
+    tracks.bass=tracks.includeMelody=true;
+    tracks.monitor.level[3]=56;
+    tracks.monitor.solo=8;
+    assert(saveMidi("tracks.mid",tracks,120));
+    Project restoredTracks;
+    assert(restore(serialize(tracks,"demo.wav",true,65),restoredTracks,path,high,value));
+    assert(restoredTracks.monitor.level[3]==56 && restoredTracks.monitor.solo==8);
+    assert(midi(restoredTracks,120)==midi(tracks,120));
+    tracks.includeHarmony=tracks.bass=false;
+    assert(saveMidi("lead.mid",tracks,120));
+    tracks.includeMelody=false;
+    assert(midi(tracks,120).empty());
+    mix.p=tracks;
+    mix.p.monitor.solo=8;
+    auto melodyOnly=read(5,.1,48000);
+    assert(*std::max_element(melodyOnly.begin(),melodyOnly.end())>.01);
+    mix.p.monitor.mute=8;
+    auto quiet=read(5,.1,48000);
+    assert(*std::max_element(quiet.begin(),quiet.end())==0);
 }

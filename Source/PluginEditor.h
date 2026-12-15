@@ -56,6 +56,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
     bool registered = false;
     HFONT font = nullptr;
 
+    int lane=1;
     int seen = -1;
     double zoom = 1;
     struct Button {
@@ -95,6 +96,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         auto &p = s.p;
         if (seen != s.revision) {
             seen = s.revision;
+            lane=1;
             reset();
             left = 0;
             zoom = 1;
@@ -132,16 +134,16 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         button(width - 137, 15, 117, "Export MIDI", [this] { file(true); }, true);
         draw(g, p, s.audio.get());
         if (s.busy) {
-            g.box(54, 203, width-74, 6, panel);
-            g.box(54, 203, (width-74)*s.progress.load()/100, 6, mint);
+            g.box(238, 203, width-258, 6, panel);
+            g.box(238, 203, (width-258)*s.progress.load()/100, 6, mint);
         }
         if (!s.audio)
-            g.text(54, 95, width - 74, 100, s.status, muted);
+            g.text(238, 95, width - 258, 100, s.status, muted);
         static const std::vector<Block> empty;
         auto *playback = s.current.load();
         PianoRollViewer::paint(g, p, playback ? playback->blocks : empty, selected);
         int pos = x(s.position);
-        if (pos >= 54 && pos < width - 20)
+        if (pos >= 238 && pos < width - 20)
             g.box(pos, 90, 2, height - 286, ink);
         int bottom = height - 144;
         int w = (width - 40) / 9;
@@ -196,22 +198,41 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         small(0,"Play Mix",[this]{s.mode=3;},s.mode==3);
         small(1,s.mode==4?"A Audio":s.mode==5?"B MIDI":"A / B",[this]{s.mode=s.mode==4?5:4;},s.mode>=4);
         small(2,"MIDI "+std::to_string(m.blend)+"%",[&m]{m.blend=m.blend>=100?0:std::min(100,m.blend+10);});
-        for(int i=0;i<3;i++){
-            int a=col(3+2*i), b=col(5+2*i), bit=1<<i;
-            std::string label=i==0?"Audio ":i==1?"Notes ":"Bass ";
-            button(a,y,b-a-70,label+std::to_string(m.level[i]),[&m,i]{
+        g.box(16,60,173,height-260,RGB(20,25,36));
+        g.text(25,63,154,22,"TRACKS   /   MIXER",muted,false);
+        const Color colors[]={RGB(81,183,174),p.neural?RGB(100,190,255):mint,RGB(255,190,100),RGB(205,148,255)};
+        const int stride=(height-290)/4;
+        for(int i=0;i<4;i++){
+            int top=88+i*stride, bit=1<<i;
+            std::string label=i==0?"Original":i==1?(p.neural?"AI Notes":"Chords"):i==2?"Bass":"Melody";
+            bool enabled=i==1?p.includeHarmony:i==2?p.bass&&!p.neural:p.includeMelody;
+            button(24,top,100,label,[this,i,&p]{
+                if(i==2 && !p.neural) p.bass=true;
+                if(i==3) p.includeMelody=true;
+                if(i && !(i==2 && p.neural))lane=i;
+            });
+            g.box(24,top,4,34,colors[i]);
+            if(lane==i)g.box(28,top+31,96,3,colors[i]);
+            if(i && !(i==2 && p.neural))button(128,top,52,"MIDI",[&p,i]{
+                bool &flag=i==1?p.includeHarmony:i==2?p.bass:p.includeMelody;
+                flag=!flag;
+            },enabled);
+            button(24,top+36,80,std::to_string(m.level[i])+"%",[&m,i]{
                 m.level[i]=m.level[i]>=100?0:std::min(100,m.level[i]+10);
             });
-            button(b-68,y,30,"S",[&m,bit]{m.solo^=bit;},m.solo&bit);
-            button(b-36,y,30,"M",[&m,bit]{m.mute^=bit;},m.mute&bit);
+            button(108,top+36,34,"S",[&m,bit]{m.solo^=bit;},m.solo&bit);
+            button(146,top+36,34,"M",[&m,bit]{m.mute^=bit;},m.mute&bit);
         }
+        g.box(col(3),y,col(9)-col(3)-4,34,RGB(20,25,36));
+        g.text(col(3)+6,y,col(9)-col(3)-16,34,lane==3?"MELODY    Click: draw / retune    Right: erase":lane==2?
+            "BASS    Click row to set bass pitch class":"PIANO ROLL    Click notes to edit    Ctrl + click to select",colors[lane]);
         small(9,std::to_string(m.shift)+" ms",[&m]{m.shift=0;},m.shift!=0);
         small(10,"Loop",[&m]{m.loop=!m.loop;},m.loop);
         small(11,"Full loop",[&m]{m.begin=m.end=0;});
         if(m.end>0){
             for(double mark:{m.begin,m.end}){
                 int px=x(mark);
-                if(px>=54 && px<=width-20) g.box(px-1,91,2,112,mint);
+                if(px>=238 && px<=width-20) g.box(px-1,91,2,112,mint);
             }
         }
         button(width - 191, height - 57, 80, "Undo", [this] { history(s.p, false); });
@@ -301,12 +322,13 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         for (size_t j = 0; j < buttons.size(); j++)
             if (PtInRect(&buttons[j].rect, pt)) {
                 auto action = buttons[j].action;
-                if ((j >= 10 && j <= 18) || (j>=25 && j<38))
+                if ((j >= 10 && j <= 18) || (j>=25 && j+2<buttons.size()))
                     checkpoint(p);
                 action();
                 s.publish();
                 return;
             }
+        if(px<238 || px>=width-20)return;
         double t = time(px);
         if (py >= 90 && py <= 205) {
             double at=std::clamp(t,0.,p.length);
@@ -329,7 +351,35 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         if(py>=274) t-=p.monitor.shift*.001;
         if (py < 210 || py >= height - 196 || t < 0 || t >= p.length)
             return;
+        if(py>=274 && lane==3){
+            int pitch=std::clamp(note(py)-p.transpose-12*(p.octave-4),0,127);
+            auto it=std::lower_bound(p.melody.begin(),p.melody.end(),t,
+                [](const LeadNote &n,double pos){return n.end<=pos;});
+            checkpoint(p);
+            if(it!=p.melody.end() && it->start<=t){
+                if(right)p.melody.erase(it);
+                else it->pitch=pitch;
+            }else if(!right){
+                double end=std::min(it==p.melody.end()?p.length:it->start,t+60./tempo(p));
+                if(end>t)p.melody.insert(it,{t,end,pitch});
+            }
+            s.publish();
+            return;
+        }
         int i = hit(p, t);
+        if(py>=274 && lane==2 && !p.neural && i>=0){
+            checkpoint(p);
+            // A bass correction should not revoice the upper notes.
+            if(p.chords[i].root>=0 && p.chords[i].custom.empty()){
+                Project copy=p;
+                copy.grid=copy.transpose=copy.monitor.shift=0;
+                for(auto &b:render(copy))if(b.start==p.chords[i].start)p.chords[i].custom=b.notes;
+            }
+            p.chords[i].bass=(note(py)-p.transpose+120)%12;
+            p.bass=true;
+            s.publish();
+            return;
+        }
         bool multi = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
         if (!multi && !(right && selected.count(i)))
             selected.clear();
@@ -370,14 +420,25 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
                 ScreenToClient(h, &pt);
                 int direction = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? 1 : -1;
                 auto &p = s.p;
-                if(pt.y>=view->height-185 && pt.y<view->height-151 && pt.x>=20) {
+                if(view->lane==3 && (wp&MK_CONTROL) && pt.x>=238 && pt.y>=274 && pt.y<view->height-196) {
+                    double t=view->time(pt.x)-p.monitor.shift*.001;
+                    auto it=std::lower_bound(p.melody.begin(),p.melody.end(),t,
+                        [](const LeadNote &n,double pos){return n.end<=pos;});
+                    if(it==p.melody.end() || it->start>t)return 0;
+                    double limit=it+1==p.melody.end()?p.length:(it+1)->start;
+                    view->checkpoint(p);
+                    it->end=std::clamp(it->end+direction*.025,std::min(limit,it->start+.025),limit);
+                } else if(pt.x>=24 && pt.x<104 && pt.y>=88 && pt.y<view->height-202){
+                    int index=(pt.y-88)/((view->height-290)/4);
+                    if(index<4) p.monitor.level[index]=std::clamp(p.monitor.level[index]+direction,0,100);
+                } else if(pt.y>=view->height-185 && pt.y<view->height-151 && pt.x>=20) {
                     int col=(pt.x-20)*12/(view->width-40);
                     auto &m=p.monitor;
                     if(col==9) {
                         view->checkpoint(p);
                         m.shift=std::clamp(m.shift+direction*((wp&MK_CONTROL)?10:1),-500,500);
-                    } else if(col>=2 && col<=8) {
-                        int &value=col==2?m.blend:m.level[(col-3)/2];
+                    } else if(col==2) {
+                        int &value=m.blend;
                         value=std::clamp(value+direction,0,100);
                     }
                 } else if (pt.y < 60 && pt.x >= 524 && pt.x < 634) {

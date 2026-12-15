@@ -42,7 +42,7 @@ struct ChordBlock {
     }
 };
 struct Monitor {
-    int level[3] = {100,100,100};
+    int level[4] = {100,100,100,75};
     int mute=0, solo=0, blend=50, shift=0;
     bool loop=false;
     double begin=0,end=0;
@@ -51,7 +51,10 @@ struct Monitor {
         return (mute&bit) || (solo && !(solo&bit)) ? 0. : .01*level[i];
     }
 };
+struct LeadNote { double start, end; int pitch; };
 struct Project {
+    std::vector<LeadNote> melody;
+    bool includeHarmony=true, includeMelody=false;
     Monitor monitor;
     double length = 0, bpm = 0, offset = 0;
     int key = -1, meter = 0;
