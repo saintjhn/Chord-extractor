@@ -13,11 +13,15 @@ inline std::vector<Block> render(const Project &p) {
     double unit = p.grid ? 240. / tempo(p) / p.grid : 0;
     auto snap = [&](double t) { return unit ? p.offset + round((t - p.offset) / unit) * unit : t; };
     for (auto &c : p.chords) {
-        if (c.root < 0)
-            continue;
+
         double start = std::max(0., snap(c.start)), end = std::min(p.length, snap(c.end));
         if (end <= start)
             continue;
+        if (c.root < 0) {
+            if (p.bass && c.bass >= 0)
+                blocks.push_back({start, end, {}, std::clamp((p.octave - 1) * 12 + c.bass + p.transpose, 0, 127)});
+            continue;
+        }
         int root = (p.octave + 1) * 12 + c.root;
         Notes notes;
         for (int n : types[c.type].intervals) {
@@ -82,23 +86,27 @@ inline void delta(Bytes &b, unsigned t) {
 }
 inline Bytes midi(const Project &p, double host) {
     Bytes out = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, (unsigned char)(p.bass ? 1 : 0), 0, (unsigned char)(p.bass ? 3 : 1), 1, 224};
-    auto track = [&](Bytes b) {
-        b.insert(b.end(), {0, 255, 47, 0});
+    const bool seconds = !p.sync && p.lockSeconds && host > 0;
+    const double tickTempo = seconds ? host : tempo(p);
+    auto tick = [&](double s) { return unsigned(std::max(0., round((s - p.from) * tickTempo * 8))); };
+    const unsigned finish = tick(p.to > 0 ? p.to : p.length);
+    auto track = [&](Bytes b, unsigned last) {
+        delta(b, finish > last ? finish - last : 0);
+        b.insert(b.end(), {255, 47, 0});
         out.insert(out.end(), {'M', 'T', 'r', 'k'});
         put(out, unsigned(b.size()), 4);
         out.insert(out.end(), b.begin(), b.end());
     };
     Bytes meta = {0, 255, 81, 3};
-    put(meta, unsigned(round(60000000 / (p.sync && host > 0 ? host : tempo(p)))), 3);
+    put(meta, unsigned(round(60000000 / ((p.sync || seconds) && host > 0 ? host : tempo(p)))), 3);
     if (p.meter)
         meta.insert(meta.end(), {0, 255, 88, 4, (unsigned char)p.meter, 2, 24, 8});
-    if (p.bass) track(meta);
+    if (p.bass) track(meta, 0);
+    bool hasNotes = false;
     auto blocks = render(p);
     for (int channel = 0; channel <= (p.bass ? 1 : 0); channel++) {
         Bytes events = p.bass ? Bytes{} : meta;
-        bool hasNotes = false;
         unsigned last = 0;
-        auto tick = [&](double s) { return unsigned(std::max(0., round((s - p.from) * tempo(p) * 8))); };
         for (auto &b : blocks) {
             double start = std::max(b.start, p.from), end = std::min(b.end, p.to > 0 ? p.to : p.length);
             if (end <= start)
@@ -119,9 +127,9 @@ inline Bytes midi(const Project &p, double host) {
                 }
             }
         }
-        if (!hasNotes) return {};
-        track(events);
+        track(events, last);
     }
+    if (!hasNotes) return {};
     return out;
 }
 inline bool saveMidi(const std::filesystem::path &path, const Project &p, double host) {

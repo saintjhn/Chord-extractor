@@ -126,6 +126,38 @@ int main() {
     singleTrack.to = 1;
     assert(midi(singleTrack, 90).empty());
     assert(midi(Project{}, 120).empty());
+    // 3:09 at project tempo, including an uncertain chord and a silent tail.
+    Project timeline;
+    timeline.bpm = 122;
+    timeline.length = 189;
+    timeline.chords = {{0, 1, 0, 0, 0}, {1, 2, -1, 0, 8}, {180, 185, 7, 0, 7}};
+    assert(render(timeline).size() == 2);
+    timeline.bass = true;
+    auto aligned = render(timeline);
+    assert(aligned.size() == 3 && aligned[1].notes.empty() && aligned[1].low == 44);
+    assert(saveMidi("timeline.mid", timeline, 130));
+    auto ticks = [](const Bytes &bytes, size_t i) {
+        unsigned n = 0;
+        while (i < bytes.size()) {
+            auto v = bytes[i++];
+            n = n * 128 + (v & 127);
+            if (!(v & 128)) break;
+        }
+        return n;
+    };
+    assert(ticks(midi(timeline, 130), 29) == 189 * 130 * 8);
+    assert(ticks(midi(timeline, 0), 29) == 189 * 122 * 8);
+    timeline.from = 1;
+    timeline.to = 2;
+    assert(!midi(timeline, 130).empty());
+    timeline.bass = false;
+    assert(midi(timeline, 130).empty());
+    Project restored;
+    auto state = serialize(timeline, "clip.wav", true, 65);
+    assert(restore(state, restored, path, high, value) && restored.lockSeconds);
+    restored = {};
+    assert(restore(state.substr(0, state.find("Seconds")), restored, path, high, value));
+    assert(!restored.lockSeconds);
     Session s;
     s.audio = std::make_shared<Audio>(a);
     s.p = test;

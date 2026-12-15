@@ -32,6 +32,7 @@ inline void fft(std::vector<Complex> &x) {
 struct Frame {
     Profile chroma{};
     int bass = -1;
+    bool low = false;
 };
 inline Frame spectrum(const Audio &a, double time, bool high) {
     int stride = std::max(1, int(a.rate / 11025));
@@ -68,8 +69,10 @@ inline Frame spectrum(const Audio &a, double time, bool high) {
         double w = strength[m];
         if (w <= peak * .105)
             continue;
-        if (m <= 59 && f.bass < 0 && w > peak * .27)
+        if (m <= 59 && f.bass < 0 && w > peak * .27) {
             f.bass = m % 12;
+            f.low = m <= 50;
+        }
         if (high)
             w = std::max(0., w - .32 * strength[m - 12] - .19 * strength[m - 19]);
         f.chroma[m % 12] += sqrt(w / (peak + 1e-12)) * (m > 78 ? .65 : 1);
@@ -91,6 +94,7 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
             total[i] += f.chroma[i];
         frames.push_back(f);
     }
+    const auto raw = frames;
     // Attenuate a near-continuous pitch (drone or sustained lead).
     if (high && p.length >= 12) {
         for (int pitch = 0; pitch < 12; pitch++) {
@@ -121,6 +125,39 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
         }
         auto b = std::max_element(votes.begin(), votes.end());
         ChordBlock c = classify(smooth, *b > 0 ? int(b - votes.begin()) : -1);
+        // A sustained pedal may be chord evidence. Try the unfiltered local
+        // spectrum before treating a rejected frame as a harmonic rest.
+        if (c.root < 0 && *b > 0) {
+            const int bass = int(b - votes.begin());
+            Profile context{};
+            int support = 0;
+            auto collect = [&](int k) {
+                ++support;
+                for (int n = 0; n < 12; ++n)
+                    context[n] += raw[k].chroma[n];
+            };
+            collect(j);
+            for (int dir : {-1, 1}) {
+                for (int k = j + dir; k >= 0 && k < int(raw.size()) && abs(k - j) * hop <= .64; k += dir) {
+                    if (raw[k].bass != bass)
+                        break;
+                    collect(k);
+                }
+            }
+            auto proposal = classify(context, bass);
+            if (proposal.root == bass && support * hop >= .4) {
+                int present = 0;
+                for (int n : types[proposal.type].intervals)
+                    present += raw[j].chroma[(proposal.root + n) % 12] > .2;
+                if (present >= 2 && raw[j].bass == bass) {
+                    c = proposal;
+                    c.confidence = std::min(c.confidence, .6);
+                }
+            }
+        }
+        // Keep a stable low pitch even when the harmony remains ambiguous.
+        if (c.root < 0 && raw[j].low && raw[j].bass == b - votes.begin() && *b >= span + 2)
+            c.bass = raw[j].bass;
         c.start = j * hop;
         c.end = std::min(p.length, (j + 1) * hop);
         if (c.end <= c.start)
@@ -144,9 +181,9 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
     }
     // Recover a short attack before the full chord becomes identifiable.
     // Require immediate audio and at least two matching pitches in the first frame.
-    if (p.chords.size() >= 2 && p.chords.front().root < 0 && p.chords[1].start <= .241) {
+    if (p.chords.size() >= 2 && p.chords.front().root < 0 && p.chords[1].root >= 0 && p.chords[1].start <= .241) {
         auto &first = p.chords[1];
-        const auto &x = frames.front().chroma;
+        const auto &x = raw.front().chroma;
         int matches = 0;
         for (int n : types[first.type].intervals)
             matches += x[(first.root + n) % 12] > .25;

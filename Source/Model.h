@@ -34,7 +34,7 @@ struct ChordBlock {
     Notes custom;
     std::string label() const {
         if (root < 0)
-            return "N";
+            return bass < 0 ? "N" : std::string("N/") + names[bass];
         std::string s = std::string(names[root]) + types[type].name;
         if (bass >= 0 && bass != root)
             s += "/" + std::string(names[bass]);
@@ -47,5 +47,6 @@ struct Project {
     std::vector<ChordBlock> chords;
     int velocity = 90, octave = 4, transpose = 0, grid = 0;
     bool invert = true, lead = false, simple = false, bass = false, sync = false;
+    bool lockSeconds = true;
     double from = 0, to = 0;
 };

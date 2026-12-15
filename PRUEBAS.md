@@ -1,3 +1,13 @@
+# Chord Extractor 0.1.4 · duración y sincronización
+
+Se procesó un fragmento de 13,85 s extraído de una grabación de pantalla a 24 kHz. La duración acumulada con acorde pasó de 11,45 a 12,09 s en Fast y de 7,61 a 11,21 s en High Accuracy. El bajo generado cubrió 13,85 s en ambos modos. Estas cifras miden cobertura. La exactitud de cada acorde y la duración del archivo fuente siguen sin referencia independiente.
+
+En FL a 130 BPM simulados, Mido leyó 14 404 ticks en cada pista a 480 PPQ. Cada inicio de acorde coincidió con una entrada de bajo. En un WAV y un MP3 sintéticos de 189 s ambos modos llegaron al tick 196 560 en todas las pistas. El test de núcleo incluye además un silencio final, exportación parcial, bajo sin acorde y restauración de estados antiguos.
+
+El VST3 x64 compilado con MinGW-w64 pasó la prueba de host con Wine y Xvfb. Se abrió el editor, se cargó un MP3 de 189 s, se recuperaron 243 bloques y se comprobó la reproducción a 44,1, 48 y 96 kHz. También pasaron CTest y las pruebas del conversor MIDI. Queda pendiente comprobar esta compilación en FL Studio sobre Windows.
+
+En las referencias sintéticas de Bach se acertaron 37/49 y 39/49 acordes en Fast y High respectivamente. En la mezcla densa fueron 27/49 y 34/49. En la segunda pieza fueron 22/35 y 28/35, y con mezcla densa 17/35 y 27/35.
+
 # Chord Extractor 0.1.2 · evaluación en Windows
 
 La [compilación de Windows x64](https://github.com/saintjhn/Chord-extractor/actions/runs/49432369965) superó las pruebas del núcleo y del host VST3, además de la conversión local de MIDI de una y varias pistas y el rechazo de archivos vacíos o truncados.

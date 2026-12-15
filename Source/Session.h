@@ -58,6 +58,7 @@ struct Session {
                 if (!cancel) {
                     if (!recover) {
                         if (analyse) {
+                            p.from = p.to = 0;
                             p.bpm = result.bpm;
                             p.offset = result.offset;
                             p.key = result.key;

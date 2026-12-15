@@ -160,8 +160,13 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         row(11, "Inversions", [&p] { p.invert = !p.invert; }, p.invert);
         row(12, "Bass track", [&p] { p.bass = !p.bass; }, p.bass);
         row(
-            13, p.sync ? "Host " + std::to_string(int(s.host.load())) : "Original",
-            [&p] { p.sync = !p.sync; }, p.sync);
+            13, p.sync ? "Host " + std::to_string(int(s.host.load())) :
+                p.lockSeconds ? (s.host > 0 ? "FL " + std::to_string(int(round(s.host.load()))) : "FL (no BPM)") : "Original",
+            [&p] {
+                if (p.sync) { p.sync = false; p.lockSeconds = true; }
+                else if (p.lockSeconds) p.lockSeconds = false;
+                else p.sync = true;
+            }, p.sync || p.lockSeconds);
         row(14, "Zoom -", [this] { zoom = std::max(1., zoom / 2); });
         row(15, "Zoom +", [this] {
             zoom = std::min(2048., zoom * 2);
@@ -171,11 +176,19 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         row(17, ">", [this] { left += span * .7; });
         button(width - 191, height - 57, 80, "Undo", [this] { history(s.p, false); });
         button(width - 105, height - 57, 80, "Redo", [this] { history(s.p, true); });
+        auto seconds = [](double t) {
+            auto n = int(round(t * 100));
+            return std::to_string(n / 100) + "." + (n % 100 < 10 ? "0" : "") + std::to_string(n % 100) + "s";
+        };
+        double covered = 0;
+        if (playback)
+            for (const auto &block : playback->blocks)
+                if (!block.notes.empty()) covered += block.end - block.start;
         g.text(20, height - 57, width - 230, 30,
-               s.status + (p.to > 0 ? "   |   Export range " + std::to_string(p.from) + " - " +
-                                          std::to_string(p.to)
-                                    : "   |   Right-click chords to edit   /   Ctrl + click to select   "
-                                      "/   Click notes to toggle"),
+               (p.length > 0 ? "Audio " + seconds(p.length) + "   |   Chords " + seconds(covered)
+                   + (p.to > 0 ? "   |   Range " + seconds(p.from) + " - " + seconds(p.to)
+                               : "   |   Full song") + "   |   " : "") +
+               s.status + "   |   Right-click chords to edit",
                muted, false);
     }
     int moving = -1, edge = 0;
@@ -227,7 +240,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
             for (int i : selected) {
                 auto &c = p.chords[i];
                 if (cmd == 5)
-                    c.root = -1;
+                    c.root = c.bass = -1;
                 if (cmd / 100 == 1) {
                     if (c.root == c.bass)
                         c.bass = cmd % 100;

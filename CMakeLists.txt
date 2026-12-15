@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ChordExtractor VERSION 0.1.3 LANGUAGES CXX)
+project(ChordExtractor VERSION 0.1.4 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 if(WIN32)
  set(S vendor/sdk)

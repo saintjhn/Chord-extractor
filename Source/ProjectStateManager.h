@@ -18,6 +18,7 @@ inline std::string serialize(const Project &p, const std::filesystem::path &path
             s << " " << n;
         s << "\n";
     }
+    s << "Seconds " << p.lockSeconds << "\n";
     return s.str();
 }
 inline bool restore(std::string text, Project &p, std::filesystem::path &path, bool &high, int &volume) {
@@ -50,5 +51,9 @@ inline bool restore(std::string text, Project &p, std::filesystem::path &path, b
         prev = c.end;
         p.chords.push_back(c);
     }
+    p.lockSeconds = false; // legacy projects keep their original tempo policy
+    std::string option;
+    if (s >> option && option == "Seconds" && !(s >> p.lockSeconds))
+        return false;
     return true;
 }

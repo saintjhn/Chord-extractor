@@ -2,9 +2,11 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Versión de evaluación · v0.1.3
+## Versión de evaluación · v0.1.4
 
-La versión 0.1.3 de prueba recupera el inicio de acordes con ataques escalonados y reconoce séptimas menores y dominantes sin quinta cuando el bajo apoya la fundamental. Para comparar, carga el audio de nuevo, pulsa Analyze con Grid Off y exporta un MIDI nuevo. Los bloques N siguen indicando evidencia insuficiente. Guarda una copia del proyecto antes de reanalizar porque se sustituyen las ediciones manuales.
+Para comparar con la canción en FL Studio, importa el archivo completo desde el Explorador de Windows con Load Audio. Comprueba **Audio** (duración cargada), pulsa **Analyze** y revisa **Chords** (tiempo cubierto por acordes). **Full song** indica exportación completa. Reanalizar borra las correcciones manuales y restablece el rango completo. Guarda antes una copia del proyecto.
+
+Activa Bass track, deja Grid Off y selecciona **FL** con el BPM de tu proyecto. Importa las dos pistas del mismo MIDI en el mismo origen, sin recortar silencios por separado. Mantén el audio original sin estirar y el tempo del proyecto constante. El MIDI conserva el final del rango incluso cuando acaba en silencio. Algunos DAW recortan el patrón en la última nota.
 
 El plugin admite la recepción de archivos físicos mediante OLE (CF_HDROP) y mantiene WM_DROPFILES. Arrastra un WAV o MP3 desde el Explorador de Windows o usa Load Audio. Los clips internos de un DAW pueden usar formatos propios.
 
@@ -14,7 +16,7 @@ Con Bass track desactivado se escribe MIDI tipo 0, con tempo y notas en una sola
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.1.3
+## Descargas · v0.1.4
 
 | Archivo | Uso |
 | --- | --- |
@@ -55,7 +57,8 @@ Abre Chord Extractor en el Channel Rack e importa el archivo directamente en el 
 - El color indica la familia. Verde para mayores, violeta para menores, azul para suspendidos, rojo para disminuidos y ámbar para otras variantes y extensiones. N significa evidencia insuficiente. El porcentaje es una puntuación heurística de ajuste. Los cambios manuales de símbolo se marcan al 100 %. La regla muestra segundos y compases estimados desde el pulso detectado. ~ indica una cuadrícula de cuatro tiempos provisional.
 - Selecciona con clic o Ctrl + clic. Botón derecho para editar fundamental, tipo y bajo, crear en un hueco, borrar, dividir o unir bloques contiguos. La unión toma el primer acorde. Para sustituir un N selecciona una fundamental y después el tipo. Los extremos de seis píxeles cambian la duración al arrastrar. El centro mueve el bloque al soltar dentro del espacio libre. Acorta o elimina un vecino para abrir espacio.
 - Pulsa una celda del piano roll para añadir o quitar una nota. Se conserva al menos una. El nombre describe el análisis o la etiqueta elegida, sin recalcularse con las notas manuales. Estas notas tienen prioridad sobre octava, tríadas, inversiones y conducción. Reset manual notes recupera el cálculo. Undo y Redo guardan hasta 48 cambios por ventana.
-- La rueda sobre BPM, volumen, semitonos, octava y velocidad permite el ajuste fino. Grid alterna libre, 1/4, 1/8, 1/16 y 1/32. Los bloques que se reduzcan a cero se omiten. Voice lead busca inversiones cercanas. Bass track añade el bajo detectado o la fundamental. Export selection recorta desde el primer bloque seleccionado hasta el final del último, incluidos los intermedios. Export full song restablece el rango.
+- La rueda sobre BPM, volumen, semitonos, octava y velocidad permite el ajuste fino. Grid alterna libre, 1/4, 1/8, 1/16 y 1/32. Los bloques que se reduzcan a cero se omiten. Voice lead busca inversiones cercanas. Bass track añade el bajo detectado o la fundamental. N/G# indica un sol sostenido grave sin acorde fiable. Solo se escucha si está activa la pista de bajo. No es una transcripción independiente de cada ataque del bajista. Export selection recorta desde el primer bloque seleccionado hasta el final del último, incluidos los intermedios. Export full song restablece el rango.
+- FL (predeterminado para nuevas cargas) calcula los ticks y el tempo del MIDI a partir del BPM del proyecto para conservar los segundos del audio. FL (no BPM) recurre a Original. El botón alterna FL, Original y Host. Los proyectos anteriores conservan su ajuste.
 - Original conserva segundos si el reproductor respeta el tempo del archivo. Host conserva los pulsos y escribe el BPM comunicado por el DAW. Afecta a la preescucha de acordes y al MIDI. El audio mantiene su velocidad. Si falta BPM se usan 120 como referencia editable. Un host que ignore el tempo MIDI reproducirá según su proyecto. No se sigue el transporte ni mapas de tempo variables.
 - El proyecto del DAW guarda ruta, resultados, ajustes y notas. Conserva el audio en su ubicación original. Si falta, sigue disponible el MIDI. La recarga del audio es asíncrona.
 
@@ -68,7 +71,7 @@ Instala Visual Studio 2022 con Desarrollo para el escritorio con C++, Windows SD
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. Las dependencias del plugin vienen en vendor. El binario de la versión 0.1.3 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. Las dependencias del plugin vienen en vendor. El binario de la versión 0.1.4 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 
