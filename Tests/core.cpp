@@ -86,6 +86,18 @@ int main() {
            path == "song.wav");
     assert(!restore("broken", stored, path, high, value));
     assert(saveMidi("range.mid", test, 90));
+    auto multi = midi(test, 90);
+    assert(multi.size() > 22 && multi[9] == 1 && multi[11] == 3);
+    Project singleTrack = test;
+    singleTrack.bass = false;
+    auto smf = midi(singleTrack, 90);
+    assert(smf.size() >= 33 && smf[9] == 0 && smf[11] == 1);
+    assert(smf[29] == 0 && smf[30] == 0x90 && smf[32] == test.velocity);
+    assert(smf[smf.size() - 2] == 0x2f && smf.back() == 0);
+    singleTrack.from = 0;
+    singleTrack.to = 1;
+    assert(midi(singleTrack, 90).empty());
+    assert(midi(Project{}, 120).empty());
     Session s;
     s.audio = std::make_shared<Audio>(a);
     s.p = test;

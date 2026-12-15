@@ -81,7 +81,7 @@ inline void delta(Bytes &b, unsigned t) {
         b.push_back(bytes[--n]);
 }
 inline Bytes midi(const Project &p, double host) {
-    Bytes out = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 1, 0, (unsigned char)(p.bass ? 3 : 2), 1, 224};
+    Bytes out = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, (unsigned char)(p.bass ? 1 : 0), 0, (unsigned char)(p.bass ? 3 : 1), 1, 224};
     auto track = [&](Bytes b) {
         b.insert(b.end(), {0, 255, 47, 0});
         out.insert(out.end(), {'M', 'T', 'r', 'k'});
@@ -92,10 +92,11 @@ inline Bytes midi(const Project &p, double host) {
     put(meta, unsigned(round(60000000 / (p.sync && host > 0 ? host : tempo(p)))), 3);
     if (p.meter)
         meta.insert(meta.end(), {0, 255, 88, 4, (unsigned char)p.meter, 2, 24, 8});
-    track(meta);
+    if (p.bass) track(meta);
     auto blocks = render(p);
     for (int channel = 0; channel <= (p.bass ? 1 : 0); channel++) {
-        Bytes events;
+        Bytes events = p.bass ? Bytes{} : meta;
+        bool hasNotes = false;
         unsigned last = 0;
         auto tick = [&](double s) { return unsigned(std::max(0., round((s - p.from) * tempo(p) * 8))); };
         for (auto &b : blocks) {
@@ -103,10 +104,12 @@ inline Bytes midi(const Project &p, double host) {
             if (end <= start)
                 continue;
             auto notes = channel ? Notes{b.low} : b.notes;
+            if (notes.empty()) continue;
+            hasNotes = true;
+            const unsigned onset = std::max(last, tick(start));
+            const unsigned release = std::max(onset + 1, tick(end));
             for (int off = 0; off < 2; off++) {
-                unsigned now = std::max(last, tick(off ? end : start));
-                if (off && now == tick(start))
-                    now++;
+                unsigned now = off ? release : onset;
                 for (int n : notes) {
                     delta(events, now - last);
                     last = now;
@@ -116,12 +119,14 @@ inline Bytes midi(const Project &p, double host) {
                 }
             }
         }
+        if (!hasNotes) return {};
         track(events);
     }
     return out;
 }
 inline bool saveMidi(const std::filesystem::path &path, const Project &p, double host) {
     auto bytes = midi(p, host);
+    if (bytes.empty()) return false;
     std::ofstream file(path, std::ios::binary);
     file.write((const char *)bytes.data(), bytes.size());
     file.close();

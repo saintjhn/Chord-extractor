@@ -7,6 +7,7 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <windowsx.h>
+#include "AudioDropTarget.h"
 struct DragSource final : IDropSource {
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void **out) override {
         *out = nullptr;
@@ -51,6 +52,8 @@ inline bool dragFile(const std::filesystem::path &path) {
 class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer, public ChordEditor {
     Session &s;
     HWND win = nullptr;
+    bool oleReady = false;
+    bool registered = false;
     HFONT font = nullptr;
 
     int seen = -1;
@@ -60,7 +63,13 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         std::function<void()> action;
     };
     std::vector<Button> buttons;
+    bool hasNotes() {
+        if (!midi(s.p, s.host).empty()) return true;
+        s.status = "No MIDI notes. Check Analyze, export range and Grid.";
+        return false;
+    }
     void file(bool save) {
+        if (save && !hasNotes()) return;
         wchar_t name[32768] = {};
         OPENFILENAMEW dialog{};
         dialog.lStructSize = sizeof(dialog);
@@ -77,6 +86,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
             s.launch(name, false);
     }
     void drag() {
+        if (!hasNotes()) return;
         auto path = std::filesystem::temp_directory_path() /
                     (L"Chords-" + std::to_wstring(GetTickCount64()) + L".mid");
         s.status = saveMidi(path, s.p, s.host) && dragFile(path) ? "MIDI dropped" : "Use Export MIDI";
@@ -339,15 +349,22 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
                 EndPaint(h, &ps);
                 return 0;
             }
-            if (msg == WM_DROPFILES) {
-                wchar_t file[32768];
-                auto drop = (HDROP)wp;
-                auto n = DragQueryFileW(drop, 0, file, 32768);
-                DragFinish(drop);
+            if (msg == WM_DROPFILES || msg == AudioDropTarget::receive) {
+                wchar_t file[32768]{};
+                auto drop = reinterpret_cast<HDROP>(wp);
+                auto length = DragQueryFileW(drop, 0, nullptr, 0);
+                bool valid = length > 0 && length < 32768 &&
+                             DragQueryFileW(drop, 0, file, 32768) == length;
+                if (msg == WM_DROPFILES) DragFinish(drop);
                 std::lock_guard guard(s.lock);
-                if (n && !s.busy)
-                    s.launch(file, false);
-                return 0;
+                if (s.busy) return 0;
+                auto ext = std::filesystem::path(file).extension().wstring();
+                if (!valid || (_wcsicmp(ext.c_str(), L".wav") && _wcsicmp(ext.c_str(), L".mp3"))) {
+                    s.status = "Choose a WAV or MP3 file";
+                    return 0;
+                }
+                s.launch(file, false);
+                return msg == AudioDropTarget::receive;
             }
             if (msg == WM_CAPTURECHANGED) {
                 view->moving = -1;
@@ -400,15 +417,26 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
                            L"Segoe UI");
         SetWindowLongPtrW(win, GWLP_USERDATA, (LONG_PTR)this);
         SetWindowLongPtrW(win, GWLP_WNDPROC, (LONG_PTR)handle);
+        oleReady = SUCCEEDED(OleInitialize(nullptr));
+        if (oleReady) {
+            auto *target = new AudioDropTarget(win);
+            registered = SUCCEEDED(RegisterDragDrop(win, target));
+            target->Release();
+        }
+        DragAcceptFiles(win, TRUE);
         SetTimer(win, 1, 60, nullptr);
         return CPluginView::attached(parent, type);
     }
     Steinberg::tresult PLUGIN_API removed() override {
         if (win) {
+            if (registered) RevokeDragDrop(win);
+            registered = false;
             KillTimer(win, 1);
             DestroyWindow(win);
             DeleteObject(font);
             win = nullptr;
+            if (oleReady) OleUninitialize();
+            oleReady = false;
         }
         return CPluginView::removed();
     }

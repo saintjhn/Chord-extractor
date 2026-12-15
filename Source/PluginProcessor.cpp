@@ -73,5 +73,5 @@ class PluginProcessor final : public SingleComponentEffect {
 };
 BEGIN_FACTORY_DEF("Chord Extractor", "", "")
 DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass,
-           "Chord Extractor", 0, "Instrument|Synth", "0.1.1", kVstVersionString, PluginProcessor::make)
+           "Chord Extractor", 0, "Instrument|Synth", "0.1.2", kVstVersionString, PluginProcessor::make)
 END_FACTORY
