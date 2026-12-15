@@ -117,3 +117,6 @@ target_link_libraries(performance PRIVATE neural)
 if(MSVC)
  set_property(TARGET performance PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
+
+add_executable(chord_profile EXCLUDE_FROM_ALL Tests/profile.cpp)
+target_include_directories(chord_profile PRIVATE Source)
