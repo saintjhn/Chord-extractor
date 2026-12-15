@@ -20,6 +20,25 @@ inline void testIntervals() {
     assert(played.size()==3 && played[0].end==.2 && played[1].start==.25 &&
            played[1].notes==Notes{64} && played[2].notes==Notes{67});
     std::vector<dsp::Frame> frames(8);
+    Project held;
+    held.chords={{0,.2,-1,0,-1,1,{42}}, {.2,.24,-1,0,-1,1,{30,42}},
+                 {.24,.64,-1,0,-1,1,{42}}};
+    auto sustained=dsp::lowerVoice(held,frames,.08);
+    assert(sustained.size()==1 && sustained.front().pitch==42 && sustained.front().end==.64);
+    held.chords[1].custom={30};
+    assert(dsp::lowerVoice(held,frames,.08).size()==2);
+    held.chords={{0,.64,-1,0,-1,1,{42}}};
+    frames[3].silent=true;
+    auto cut=dsp::lowerVoice(held,frames,.08);
+    assert(cut.size()==2 && cut.front().end==.24 && cut.back().start==.32);
+    frames[3].silent=false;
+    Audio quiet;
+    quiet.rate=16000;
+    quiet.stereo.resize(16000);
+    assert(dsp::spectrum(quiet,.25,true).silent);
+    quiet.stereo[8000]=.1f;
+    quiet.stereo[8001]=-.1f;
+    assert(!dsp::spectrum(quiet,.25,true).silent);
     frames[2].subMidi=frames[3].subMidi=42;
     Project attacks;
     attacks.chords={{.2,.32,0,0,-1,.8,{54}}, {.32,.6,0,0,-1,.8,{44}}};

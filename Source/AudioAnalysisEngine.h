@@ -37,6 +37,7 @@ struct Frame {
     int lowMidi = -1;
     double subPeak = 0;
     int subMidi = -1;
+    bool silent = false;
 };
 inline Frame spectrum(const Audio &a, double time, bool high) {
     int stride = std::max(1, int(a.rate / 11025));
@@ -54,6 +55,14 @@ inline Frame spectrum(const Audio &a, double time, bool high) {
     }
     fft(x);
     Frame f;
+    // Inspect both channels independently. A mono sum can cancel in antiphase.
+    if (high) {
+        const auto center = int64_t(std::llround(time * a.rate));
+        const int half = a.rate / 25;
+        if (half && center >= half && 2*(center+half) <= int64_t(a.stereo.size()))
+            f.silent = std::all_of(a.stereo.begin()+2*(center-half), a.stereo.begin()+2*(center+half),
+                                   [](float v) { return std::abs(v) < 1e-6f; });
+    }
     double peak = 0;
     std::array<double, 128> strength{};
     for (int i = 2; i < n / 2 - 1 && i * rate / n < 1650; i++) {
@@ -101,6 +110,37 @@ inline std::vector<LeadNote> lowerVoice(const Project &notes, const std::vector<
         else
             line.push_back({f.start, f.end, n});
     }
+    // A sub-55 ms lower transient must not retrigger a note held underneath.
+    std::vector<LeadNote> continuous;
+    for (const auto &n : line) {
+        if (n.end-n.start < .055) continue;
+        if (!continuous.empty() && continuous.back().pitch == n.pitch &&
+            n.start-continuous.back().end < .055) {
+            double covered = continuous.back().end;
+            auto it = std::lower_bound(notes.chords.begin(), notes.chords.end(), covered,
+                [](const ChordBlock &c,double t){ return c.end <= t; });
+            for (; it != notes.chords.end() && covered < n.start; ++it) {
+                if (it->start > covered || !std::binary_search(it->custom.begin(),it->custom.end(),n.pitch))
+                    break;
+                covered = it->end;
+            }
+            if (covered >= n.start) {
+                continuous.back().end = n.end;
+                continue;
+            }
+        }
+        continuous.push_back(n);
+    }
+    // Never let a held prediction bridge a confirmed silent hop.
+    line.clear();
+    for (auto n : continuous) {
+        for (size_t j = size_t(n.start/hop); j < frames.size() && j*hop < n.end; ++j) {
+            if (!frames[j].silent) continue;
+            if (j*hop > n.start) line.push_back({n.start,j*hop,n.pitch});
+            n.start = (j+1)*hop;
+        }
+        if (n.start < n.end) line.push_back(n);
+    }
     line.erase(std::remove_if(line.begin(), line.end(), [&](const LeadNote &n) {
         const double duration = n.end - n.start;
         if (duration < .055) return true;
@@ -122,9 +162,10 @@ inline std::vector<LeadNote> lowerVoice(const Project &notes, const std::vector<
         while (j < frames.size() && j*hop < left) ++j;
         while (j < frames.size() && (j+.5)*hop < next.start) {
             const size_t start = j;
-            const int pitch = frames[j++].subMidi;
+            const int pitch = frames[j].silent ? -1 : frames[j].subMidi;
+            ++j;
             if (pitch < 0) continue;
-            while (j < frames.size() && (j+.5)*hop < next.start && frames[j].subMidi == pitch) ++j;
+            while (j < frames.size() && (j+.5)*hop < next.start && !frames[j].silent && frames[j].subMidi == pitch) ++j;
             const double a = start*hop, b = std::min(next.start,j*hop);
             if (j-start < 2 || b-a < .11 || b-a > .32 || pitch == next.pitch ||
                 (start && frames[start-1].subMidi == pitch)) continue;
