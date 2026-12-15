@@ -42,7 +42,7 @@ inline std::vector<Block> render(const Project &p) {
         double start = std::max(0., snap(c.start)), end = std::min(p.length, snap(c.end));
         if (end <= start)
             continue;
-        if (p.neural) {
+        if (p.neural || (p.hybrid && c.root < 0 && !c.custom.empty())) {
             Notes notes = c.custom;
             for (auto &n : notes) n = std::clamp(n + p.transpose + 12*(p.octave-4), 0, 127);
             std::sort(notes.begin(), notes.end());

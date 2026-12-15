@@ -33,6 +33,14 @@ struct ChordBlock {
     double confidence = 0;
     Notes custom;
     std::string label() const {
+        if (root < 0 && !custom.empty()) {
+            std::string text;
+            for (int n : custom) {
+                if (!text.empty()) text += "+";
+                text += names[n % 12];
+            }
+            return text;
+        }
         if (root < 0)
             return bass < 0 ? "N" : std::string("N/") + names[bass];
         std::string s = std::string(names[root]) + types[type].name;

@@ -7,7 +7,9 @@
 #include "Session.h"
 #include <cassert>
 #include <iostream>
+#include "Intervals.h"
 int main() {
+    testIntervals();
     Audio a;
     a.rate = 8000;
     a.stereo.resize(160000);

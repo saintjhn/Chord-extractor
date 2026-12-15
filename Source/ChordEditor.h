@@ -87,7 +87,7 @@ struct ChordEditor {
         if (i < 0 || pitch < 0 || pitch > 127)
             return;
         auto &c = p.chords[i];
-        if (c.root < 0)
+        if (c.root < 0 && c.custom.empty())
             return;
         if (c.custom.empty()) {
             Project copy = p;

@@ -440,7 +440,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
             return;
         if (py >= 274) {
             checkpoint(p);
-            toggle(p, i, note(py) - p.transpose - (p.neural?12*(p.octave-4):0));
+            toggle(p, i, note(py) - p.transpose - ((p.neural || (p.hybrid && p.chords[i].root < 0)) ? 12*(p.octave-4) : 0));
             s.publish();
             return;
         }

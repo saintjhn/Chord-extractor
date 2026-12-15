@@ -246,6 +246,11 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
             p.chords.erase(p.chords.begin());
         }
     }
+    if (notes)
+        for (auto &gap : p.chords) {
+            if (cancel) return {};
+            recoverInterval(gap, *notes, a);
+        }
     return p;
 }
 } // namespace dsp
