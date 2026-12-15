@@ -1,10 +1,23 @@
 # Chord Extractor
 
-[Dataset Manager 1.1 · repositorio y descarga independiente](https://github.com/saintjhn/Chord-Extractor-Dataset-Manager)
-
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Versión de prueba 0.6.0-alpha.6 · bajo Hybrid y cuantización
+## 0.7.0-beta.1 para Windows x64
+
+[Descargar ZIP completo](downloads/ChordExtractor-Windows-x64.zip) · [Instalador](downloads/ChordExtractor-Setup-x64.exe) · [SHA-256](downloads/SHA256.txt)
+
+1. Guarda una copia del proyecto, cierra FL Studio y ejecuta el instalador. Los binarios de prueba carecen de firma digital.
+2. Para Hybrid y AI Notes, ejecuta InstallModel.exe con tu usuario habitual si aún no tienes el modelo. Está en el ZIP y en `C:\Program Files\Common Files\VST3\Chord Extractor.vst3\Contents\Resources`.
+3. En FL Studio abre Options → Manage plugins → Find installed plugins. Usa **Chord Extractor** en Channel Rack para cargar un archivo. Usa **Chord Extractor FX** en Mixer para grabar el audio que llega a ese insert.
+4. Prueba High Accuracy y Hybrid con el mismo fragmento. Exporta MIDI con Grid Off y 0 ms. Compara los ataques del bajo y el final con el audio a tempo constante.
+
+High Accuracy estima la afinación global en doce puntos y compensa desviaciones consistentes de 8 a 40 cents. En mezclas ambiguas puede conservar la afinación estándar. La validación en FL Studio sobre Windows está abierta.
+
+Para comunicar un fallo, indica versión de FL Studio y Windows, modo, BPM, frecuencia de muestreo, pasos, tiempo exacto y resultado esperado. [Abrir incidencia](https://github.com/saintjhn/Chord-extractor/issues)
+
+[Dataset Manager independiente](https://github.com/saintjhn/Chord-Extractor-Dataset-Manager)
+
+### Historial de 0.6.0-alpha.6
 
 Hybrid corta el bajo en silencios confirmados y conserva la nota sostenida cuando aparece un grave fugaz. Si la cuantización borraría una nota, se mantiene el tiempo original de los eventos que coinciden en ese punto de la rejilla.
 
@@ -105,7 +118,7 @@ Una pista seleccionada genera MIDI tipo 0. Varias pistas generan tipo 1 con pist
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.6.0-alpha.6
+## Descargas · v0.7.0-beta.1
 
 | Archivo | Uso |
 | --- | --- |
@@ -135,7 +148,7 @@ Abre Chord Extractor en el Channel Rack e importa el archivo directamente en el 
 ## Instalar en FL Studio
 
 1. Cierra el DAW. Ejecuta ChordExtractor-Setup-x64.exe y conserva la carpeta predeterminada. El instalador requiere permisos de administrador y carece de firma digital.
-2. Como alternativa, extrae el ZIP y copia la carpeta completa Chord Extractor.vst3 en C:\Program Files\Common Files\VST3\. Evita duplicados. Para desinstalar, cierra el DAW y retira esa carpeta.
+2. Como alternativa, extrae el ZIP y copia las carpetas completas Chord Extractor.vst3 y Chord Extractor FX.vst3 en C:\Program Files\Common Files\VST3\. Evita duplicados. Para desinstalar, cierra el DAW y retira ambas carpetas.
 3. En FL Studio x64 abre Options → Manage plugins → Find installed plugins. Busca Chord Extractor y añádelo al Channel Rack como instrumento. El host debe procesar audio para oír la preescucha. Si el wrapper suspende la instancia en silencio, desactiva Smart disable para ella.
 4. Abre Load Audio o arrastra un WAV o MP3 desde el Explorador. Elige Fast Mode o High Accuracy y pulsa Analyze. Un análisis nuevo reemplaza la edición de acordes. Guarda una copia MIDI antes de repetirlo.
 5. Con Export MIDI guarda el archivo. Abre el piano roll del instrumento de destino y usa su menú File → Import MIDI file. Elige el canal 1 para los acordes y el 2 para el bajo opcional. También puedes probar Drag MIDI sobre el destino. Windows y el host determinan si se admite el arrastre. Este método crea archivos Chords-*.mid en la carpeta temporal del usuario.
@@ -163,7 +176,7 @@ Descarga [ONNX Runtime CPU 1.22.1 x64](https://github.com/microsoft/onnxruntime/
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.6.0-alpha.6 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.7.0-beta.1 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 

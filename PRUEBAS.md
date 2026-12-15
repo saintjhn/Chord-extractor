@@ -1,3 +1,9 @@
+# 0.7.0-beta.1 · prueba en FL Studio
+
+En Channel Rack, analiza un fragmento con High Accuracy y Hybrid. En Mixer, enruta primero la fuente al insert de Chord Extractor FX y comprueba que recibe señal. Guarda y vuelve a abrir el proyecto. Compara audio y MIDI al principio y al final, con Grid Off y 0 ms. Anota cualquier corte, nota extra o desplazamiento con su segundo exacto.
+
+Pruebas previas bajo Wine con anfitrión VST3 a 44,1, 48 y 96 kHz. Pendiente de validación nativa en FL Studio.
+
 # 0.6.0-alpha.6 · bajo Hybrid y cuantización
 
 Comprobar el bajo con cortes y notas sostenidas. Comparar la exportación con Grid Off, negras, corcheas y semicorcheas. Las pruebas de regresión cubren transitorios graves, pausas, canales en contrafase y notas cortas. La validación en FL Studio sigue pendiente.

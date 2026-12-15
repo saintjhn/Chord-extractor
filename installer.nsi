@@ -1,6 +1,6 @@
 Unicode true
 Target amd64-unicode
-Name "Chord Extractor 0.6.0-alpha.6"
+Name "Chord Extractor 0.7.0-beta.1"
 OutFile "ChordExtractor-Setup-x64.exe"
 RequestExecutionLevel admin
 InstallDir "$COMMONFILES64\VST3"
@@ -22,12 +22,15 @@ Section
  File "dist\Chord Extractor.vst3\Contents\x86_64-win\onnxruntime_providers_shared.dll"
  SetOutPath "$INSTDIR\Chord Extractor.vst3\Contents\Resources"
  File "README.md"
+ File "dist\InstallModel.exe"
  File "DIAGNOSTICO-IA.md"
  File "Tools\MIDI.html"
  SetOutPath "$INSTDIR\Chord Extractor.vst3\Contents\Resources\Licenses"
  File "Licenses\*.txt"
  SetOutPath "$INSTDIR\Chord Extractor FX.vst3\Contents\x86_64-win"
- File "dist\Chord Extractor FX.vst3\Contents\x86_64-win\*.*"
+ File "dist\Chord Extractor FX.vst3\Contents\x86_64-win\Chord Extractor FX.vst3"
+ File "dist\Chord Extractor FX.vst3\Contents\x86_64-win\onnxruntime.dll"
+ File "dist\Chord Extractor FX.vst3\Contents\x86_64-win\onnxruntime_providers_shared.dll"
  SetOutPath "$INSTDIR\Chord Extractor FX.vst3\Contents\Resources"
  File "DIAGNOSTICO-IA.md"
  SetOutPath "$INSTDIR\Chord Extractor FX.vst3\Contents\Resources\Licenses"
