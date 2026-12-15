@@ -210,7 +210,7 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
     p.length = a.length();
     p.hybrid = notes != nullptr;
     detectBeat(a, p);
-    const double tuning = high && !notes ? estimateTuning(a,cancel) : 0;
+    const double tuning = high ? estimateTuning(a,cancel) : 0;
     double hop = high ? .08 : .16;
     std::vector<Frame> frames;
     Profile total{};

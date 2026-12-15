@@ -1,0 +1,13 @@
+{
+  "wav": 30,
+  "segundos_wav": 8004.41453515,
+  "midi_unicos": 32,
+  "duplicados": 1,
+  "notas": 4174,
+  "pares": 96,
+  "errores": 33,
+  "tp": 16292,
+  "fp": 11783,
+  "fn": 12442,
+  "f1_clases_de_altura": 0.573571089088
+}
