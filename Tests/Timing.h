@@ -4,6 +4,15 @@
 
 // Parse exported SMF deltas independently of the production tick conversion.
 inline void testTiming() {
+    Project shortNotes;
+    shortNotes.length = 2; shortNotes.bpm = 120; shortNotes.grid = 4;
+    shortNotes.bassLine = shortNotes.melody = {{0,.44,42},{.44,.55,44},{.55,1.04,46}};
+    for (bool bass : {false,true}) {
+        auto line = renderLead(shortNotes,bass);
+        assert(line.size() == 3 && line[1].pitch == 44);
+        assert(line[0].end == .44 && line[1].start == .44);
+        assert(line[1].end == .55 && line[2].start == .55 && line[2].end == 1);
+    }
     Project p;
     p.bpm = 120;
     p.length = 3600;
