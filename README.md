@@ -2,7 +2,9 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Versión experimental 0.4.0 · bloque 6
+## Versión candidata 0.5.0-rc1 · bloque 7
+
+Para analizar un archivo, abre el instrumento en el Channel Rack, arrastra el WAV o MP3 y pulsa Analyze. Para capturar durante la reproducción usa el efecto del Mixer. Guarda una copia del proyecto antes de probar esta versión sin firma. Consulta [mediciones y pruebas pendientes](PRUEBAS.md). Para volver a [0.4.0](https://github.com/saintjhn/Chord-extractor/tree/5c64068/downloads), cierra el DAW, sustituye ambas carpetas VST3 por las anteriores y abre la copia.
 
 ### Grabar desde el Mixer de FL Studio
 
@@ -69,7 +71,7 @@ Una pista seleccionada genera MIDI tipo 0. Varias pistas generan tipo 1 con pist
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.4.0
+## Descargas · v0.5.0-rc1
 
 | Archivo | Uso |
 | --- | --- |
@@ -126,7 +128,7 @@ Descarga [ONNX Runtime CPU 1.22.1 x64](https://github.com/microsoft/onnxruntime/
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.4.0 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.5.0-rc1 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 

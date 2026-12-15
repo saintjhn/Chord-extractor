@@ -1,3 +1,19 @@
+# 0.5.0-rc1 · bloque 7
+
+[Compilación y pruebas de Windows Server 2022 con MSVC](https://github.com/saintjhn/Chord-extractor/actions/runs/49527256712). El ZIP contiene la compilación MinGW x64 comprobada bajo Wine. El host de prueba abrió el editor y se verificó la captura FX a 44,1, 48 y 96 kHz. La inspección visual cubrió la forma de onda y los controles en el tamaño inicial. El núcleo pasó CTest y la ejecución con ASan y UBSan en Linux.
+
+## Rendimiento
+
+Tests/performance.cpp en Linux con g++ -O3, tres ejecuciones por versión, WAV estéreo de 189 s a 48 kHz y bloques de 512 muestras. Mediana del tiempo de mezcla offline con acordes, bajo y melodía sintéticos de 1774,69 ms en 0.4.0 a 1042,45 ms en esta versión (41 % menos). Mediana del pico RSS del proceso incluida la carga de 133212 a 73152 KiB (45 % menos). Suma de control de salida idéntica (-8,28401). Estas cifras excluyen la inferencia y no miden la latencia en el DAW.
+
+Se reserva memoria al decodificar, se sigue la actividad de las notas por bloque y se evitan repintados en reposo. Se mantiene ONNX Runtime CPU. Para evaluar DirectML faltan mediciones de tiempo, memoria y equivalencia en una GPU física.
+
+## Reconocimiento y validación pendiente
+
+En las dos piezas de Bach sintetizadas en versiones limpia y densa, coincidieron raíz y tipo en 103/168 puntos para Fast, 128/168 para High y 153/168 para Hybrid (91,1 %). Exigiendo además el bajo, Hybrid acertó 151/168. Se evalúan puntos centrales etiquetados. Quedan fuera el error de inicio, la duración y la generalización a mezclas comerciales.
+
+En FL Studio x64 sobre Windows 10 y 11 queda comprobar el escaneo de ambos módulos, escalado al 100 y 150 %, arrastre, captura y reapertura de proyecto. Con una canción completa de tempo conocido, comparar inicio y final del audio con ambos MIDI importados al mismo BPM, sin cuantizar ni desplazar. Verificar silencios iniciales, cambios de bajo y último acorde. Probar también el instalador opcional del modelo. Los binarios carecen de firma digital.
+
 # 0.4.0 · bloque 6
 
 El host mínimo de Windows bajo Wine ejecutó `host.exe --fx` con el VST3 de efecto. La prueba genera Do mayor estéreo con canales distintos. Alterna búferes compartidos y separados, compara la salida y el WAV con cada muestra original, pulsa Analyze, exporta el estado analizado a MIDI y recarga el estado en la misma instancia. Comprueba también el primer bloque reproducido tras recuperar el WAV y que la escucha se detiene al cerrar el editor.
