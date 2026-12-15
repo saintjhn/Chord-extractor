@@ -1,3 +1,9 @@
+# Chord Extractor 0.1.2 · evaluación en Windows
+
+La [compilación de Windows x64](https://github.com/saintjhn/Chord-extractor/actions/runs/49432369965) superó las pruebas del núcleo y del host VST3, además de la conversión local de MIDI de una y varias pistas y el rechazo de archivos vacíos o truncados.
+
+Quedan pendientes las mediciones de rendimiento en FL Studio y la comprobación de la carga por arrastre y de la importación MIDI en el piano roll. Las cifras de versiones anteriores corresponden a sus respectivos entornos de prueba.
+
 # Chord Extractor 0.1.1 · editor VST3 en Windows
 
 El host de pruebas consulta ahora `isPlatformTypeSupported(kPlatformTypeHWND)` antes de adjuntar el editor. La versión 0.1.0 falló en ese punto al devolver `kNotImplemented`. La 0.1.1 aceptó HWND y rechazó tipos desconocidos y nulos. En Wine 10 con Xvfb se comprobó la visibilidad de la ventana y se compararon los píxeles del fondo y del botón Analyze. Se analizó un MP3 de 31,5 segundos, se recuperaron los 41 bloques al restaurar el estado y se verificó la preescucha a 44,1, 48 y 96 kHz. Queda pendiente repetir la apertura en FL Studio sobre Windows.

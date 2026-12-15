@@ -11,6 +11,7 @@ Section
  File "dist\Chord Extractor.vst3\Contents\x86_64-win\Chord Extractor.vst3"
  SetOutPath "$INSTDIR\Chord Extractor.vst3\Contents\Resources"
  File "README.md"
+ File "Tools\MIDI.html"
  SetOutPath "$INSTDIR\Chord Extractor.vst3\Contents\Resources\Licenses"
  File "Licenses\*.txt"
 SectionEnd

@@ -2,9 +2,9 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Rama de prueba · v0.1.2
+## Versión de evaluación · v0.1.2
 
-Esta rama añade recepción de archivos físicos mediante OLE (CF_HDROP) y mantiene WM_DROPFILES. Arrastra un WAV o MP3 desde el Explorador de Windows o usa Load Audio. Los clips internos de un DAW pueden usar formatos propios.
+Esta versión añade recepción de archivos físicos mediante OLE (CF_HDROP) y mantiene WM_DROPFILES. Arrastra un WAV o MP3 desde el Explorador de Windows o usa Load Audio. Los clips internos de un DAW pueden usar formatos propios.
 
 Con Bass track desactivado se escribe MIDI tipo 0, con tempo y notas en una sola pista. Con el bajo activado se usa tipo 1. Si no quedan notas después de aplicar el rango y la cuantización, se cancela la exportación. Prueba Export full song y Grid Off. Para importar en FL Studio abre el piano roll del instrumento de destino y usa File → Import MIDI file.
 
@@ -12,7 +12,7 @@ Con Bass track desactivado se escribe MIDI tipo 0, con tempo y notas en una sola
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas anteriores · v0.1.1
+## Descargas · v0.1.2
 
 | Archivo | Uso |
 | --- | --- |
@@ -22,7 +22,7 @@ Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarg
 
 En GitHub, abre el archivo y pulsa **Download raw file**. Para obtener el proyecto completo, selecciona **Code → Download ZIP**. Los dos paquetes de Windows están en la carpeta `downloads`.
 
-**Estado de la versión** · Evaluación. Se ha probado con un host VST3 mínimo bajo Wine. Sigue pendiente verificar la compatibilidad con FL Studio en Windows 10 y 11. Consulta el [informe de pruebas](PRUEBAS.md) para ver las mediciones de precisión y los límites del reconocimiento.
+**Estado de la versión** · Evaluación. La compilación de Windows superó las pruebas del núcleo, del host VST3 mínimo y del conversor MIDI. Sigue pendiente verificar la compatibilidad con FL Studio en Windows 10 y 11. Consulta el [informe de pruebas](PRUEBAS.md) para ver las mediciones de precisión y los límites del reconocimiento.
 
 ## Actualizar desde la versión 0.1.0
 
@@ -66,7 +66,7 @@ Instala Visual Studio 2022 con Desarrollo para el escritorio con C++, Windows SD
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. Las dependencias del plugin vienen en vendor. El binario entregado se compiló desde Linux con MinGW-w64 GCC 14.2 POSIX y CMake 3.31.6. Falta ejecutar la compilación con MSVC.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. Las dependencias del plugin vienen en vendor. El binario de la versión 0.1.2 procede de GitHub Actions en Windows Server 2022 con MSVC x64.
 
 ## Arquitectura y límites
 
