@@ -13,6 +13,9 @@ inline void testTiming() {
         assert(line[0].end == .44 && line[1].start == .44);
         assert(line[1].end == .55 && line[2].start == .55 && line[2].end == 1);
     }
+    shortNotes.chords = {{0,.44,0,0},{.44,.55,5,0},{.55,1.04,7,0}};
+    auto harmony = render(shortNotes);
+    assert(harmony.size() == 3 && harmony[1].start == .44 && harmony[1].end == .55);
     Project p;
     p.bpm = 120;
     p.length = 3600;

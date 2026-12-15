@@ -21,26 +21,30 @@ inline std::vector<LeadNote> upperVoice(const Project &raw) {
     result.erase(std::remove_if(result.begin(),result.end(),[](auto n){return n.end-n.start<.07;}),result.end());
     return result;
 }
-inline std::vector<LeadNote> renderLead(const Project &p, bool bass = false) {
-    std::vector<LeadNote> out;
-    double unit=p.grid?240./tempo(p)/p.grid:0;
-    const auto &line = bass ? p.bassLine : p.melody;
-    auto snap = [&](double t) {
-        return unit ? p.offset + round((t-p.offset)/unit)*unit : t;
+template<class Events>
+inline auto quantizedEdge(const Project &p, const Events &line) {
+    double unit = p.grid ? 240. / tempo(p) / p.grid : 0;
+    auto snap = [unit, offset = p.offset](double t) {
+        return unit ? offset + round((t-offset)/unit)*unit : t;
     };
     // If both edges land on one grid point, keep source timing for all
     // edges at that point, including adjacent releases and attacks.
     std::vector<double> crowded;
     if (unit)
-        for (auto n : line)
+        for (const auto &n : line)
             if (n.end > n.start && snap(n.start) == snap(n.end))
                 crowded.push_back(snap(n.start));
     std::sort(crowded.begin(), crowded.end());
-    auto edge = [&](double t) {
+    return [snap, crowded = std::move(crowded), shift = p.monitor.shift*.001, length = p.length](double t) {
         double q = snap(t);
         if (std::binary_search(crowded.begin(), crowded.end(), q)) q = t;
-        return std::clamp(q + p.monitor.shift*.001, 0., p.length);
+        return std::clamp(q + shift, 0., length);
     };
+}
+inline std::vector<LeadNote> renderLead(const Project &p, bool bass = false) {
+    std::vector<LeadNote> out;
+    const auto &line = bass ? p.bassLine : p.melody;
+    auto edge = quantizedEdge(p,line);
     for (auto n : line) {
         n.start = edge(n.start);
         n.end = edge(n.end);
@@ -52,11 +56,10 @@ inline std::vector<LeadNote> renderLead(const Project &p, bool bass = false) {
 inline std::vector<Block> render(const Project &p) {
     std::vector<Block> blocks;
     Notes previous;
-    double unit = p.grid ? 240. / tempo(p) / p.grid : 0;
-    auto snap = [&](double t) { return (unit ? p.offset + round((t - p.offset) / unit) * unit : t) + p.monitor.shift*.001; };
+    auto snap = quantizedEdge(p,p.chords);
     for (auto &c : p.chords) {
 
-        double start = std::max(0., snap(c.start)), end = std::min(p.length, snap(c.end));
+        double start = snap(c.start), end = snap(c.end);
         if (end <= start)
             continue;
         if (p.neural || (p.hybrid && c.root < 0 && !c.custom.empty())) {
