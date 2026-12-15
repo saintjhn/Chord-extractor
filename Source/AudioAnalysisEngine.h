@@ -35,6 +35,8 @@ struct Frame {
     int bass = -1;
     bool low = false;
     int lowMidi = -1;
+    double subPeak = 0;
+    int subMidi = -1;
 };
 inline Frame spectrum(const Audio &a, double time, bool high) {
     int stride = std::max(1, int(a.rate / 11025));
@@ -69,6 +71,10 @@ inline Frame spectrum(const Audio &a, double time, bool high) {
     }
     for (int m = 28; m <= 96; m++) {
         double w = strength[m];
+        if (m < 48 && w > peak * .055 && w > f.subPeak) {
+            f.subMidi = m;
+            f.subPeak = w;
+        }
         if (w <= peak * .105)
             continue;
         if (m <= 59 && f.bass < 0 && w > peak * .27) {
@@ -107,7 +113,32 @@ inline std::vector<LeadNote> lowerVoice(const Project &notes, const std::vector<
         }
         return !matches || matches * 2 < seen;
     }), line.end());
-    return line;
+    // A weak fundamental can be masked by its octave. Only restore short
+    // attacks inside existing rests, never overwrite a transcribed note.
+    std::vector<LeadNote> result;
+    size_t j = 0;
+    for (const auto &next : line) {
+        const double left = result.empty() ? 0 : result.back().end;
+        while (j < frames.size() && j*hop < left) ++j;
+        while (j < frames.size() && (j+.5)*hop < next.start) {
+            const size_t start = j;
+            const int pitch = frames[j++].subMidi;
+            if (pitch < 0) continue;
+            while (j < frames.size() && (j+.5)*hop < next.start && frames[j].subMidi == pitch) ++j;
+            const double a = start*hop, b = std::min(next.start,j*hop);
+            if (j-start < 2 || b-a < .11 || b-a > .32 || pitch == next.pitch ||
+                (start && frames[start-1].subMidi == pitch)) continue;
+            auto it = std::lower_bound(notes.chords.begin(),notes.chords.end(),a,
+                [](const ChordBlock &c,double t){return c.end<=t;});
+            double support = 0;
+            for (; it != notes.chords.end() && it->start < b; ++it)
+                if (std::binary_search(it->custom.begin(),it->custom.end(),pitch+12))
+                    support += std::min(b,it->end)-std::max(a,it->start);
+            if (support >= .065) result.push_back({a,b,pitch});
+        }
+        result.push_back(next);
+    }
+    return result;
 }
 inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cancel, std::atomic<int> *progress = nullptr, const Project *notes = nullptr) {
     Project p;
@@ -251,6 +282,7 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
             if (cancel) return {};
             recoverInterval(gap, *notes, a);
         }
+    if (notes) preserveArpeggios(p,*notes);
     return p;
 }
 } // namespace dsp

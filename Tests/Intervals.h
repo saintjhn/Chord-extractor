@@ -1,10 +1,32 @@
 #pragma once
-#include "Hybrid.h"
+#include "AudioAnalysisEngine.h"
 #include "ProjectStateManager.h"
 #include "MidiGenerationEngine.h"
 #include <cassert>
 
 inline void testIntervals() {
+    Project arp, sequence;
+    arp.length=.75;
+    arp.hybrid=arp.separateBass=true;
+    arp.chords={{0,.75,0,0,0,.8,{}}};
+    sequence.chords={{0,.2,0,0,-1,.8,{36,60}}, {.25,.45,0,0,-1,.8,{36,64}},
+                     {.5,.75,0,0,-1,.8,{36,67}}};
+    auto overlapping=sequence;
+    overlapping.chords[1].custom={36,60,64};
+    preserveArpeggios(arp,overlapping);
+    assert(arp.chords.size()==1);
+    preserveArpeggios(arp,sequence);
+    auto played=render(arp);
+    assert(played.size()==3 && played[0].end==.2 && played[1].start==.25 &&
+           played[1].notes==Notes{64} && played[2].notes==Notes{67});
+    std::vector<dsp::Frame> frames(8);
+    frames[2].subMidi=frames[3].subMidi=42;
+    Project attacks;
+    attacks.chords={{.2,.32,0,0,-1,.8,{54}}, {.32,.6,0,0,-1,.8,{44}}};
+    auto line=dsp::lowerVoice(attacks,frames,.08);
+    assert(line.size()==2 && line[0].pitch==42 && line[0].start==.16 && line[0].end==.32);
+    attacks.chords[0].custom={55};
+    assert(dsp::lowerVoice(attacks,frames,.08).size()==1);
     Audio a;
     a.rate = 1000;
     a.stereo.assign(2000, .1f);
