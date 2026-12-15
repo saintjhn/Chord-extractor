@@ -150,6 +150,11 @@ struct Session {
             status = "Worker unavailable";
         }
     }
+    const std::array<double,128> angular = []{
+        std::array<double,128> values{};
+        for(int i=0;i<128;++i) values[i]=2*dsp::pi*440*exp2((i-69)/12.);
+        return values;
+    }();
     double cursor = 0;
     void process(float **output, int channels, int frames, double rate, bool add=false) {
         readers++;
@@ -168,6 +173,10 @@ struct Session {
         double audioGain=m.gain(0)*(play==3?1.-m.blend*.01:1.);
         double midiGain=(play==3?m.blend*.01:1.);
         auto gain = volume.load() * .01;
+        // Find the initial intervals once per buffer. Re-seek only on loop wrap.
+        std::vector<Block>::const_iterator it;
+        std::vector<LeadNote>::const_iterator top;
+        bool seekEvents=true;
         for (int j = 0; j < frames; j++) {
             double left = 0, right = 0;
             if (s && play && cursor < s->length) {
@@ -179,12 +188,19 @@ struct Session {
                 right*=audioGain;
                 if (play == 2 || play==3 || play==5) {
                     double notes=0, bass=0;
-                    auto it = std::lower_bound(s->blocks.begin(), s->blocks.end(), cursor,
-                                               [](const Block &b, double t) { return b.end <= t; });
+                    if(seekEvents){
+                        auto past=[](const auto &event,double t){return event.end<=t;};
+                        it=std::lower_bound(s->blocks.cbegin(),s->blocks.cend(),cursor,past);
+                        top=std::lower_bound(s->melody.cbegin(),s->melody.cend(),cursor,past);
+                        seekEvents=false;
+                    }else{
+                        while(it!=s->blocks.cend() && it->end<=cursor)++it;
+                        while(top!=s->melody.cend() && top->end<=cursor)++top;
+                    }
                     if (it != s->blocks.end() && cursor >= it->start) {
                         double t = cursor - it->start;
                         auto tone = [&](int n) {
-                            return sin(2 * dsp::pi * 440 * exp2((n - 69) / 12.) * (s->neural ? cursor : t) /
+                            return sin(angular[n] * (s->neural ? cursor : t) /
                                        (step * rate));
                         };
                         if (s->neural) {
@@ -215,18 +231,16 @@ struct Session {
                         left+=signal;
                         right+=signal;
                     }
-                    auto top=std::lower_bound(s->melody.begin(),s->melody.end(),cursor,
-                        [](const LeadNote &n,double t){return n.end<=t;});
                     if(top!=s->melody.end() && cursor>=top->start) {
                         double t=cursor-top->start;
                         double v=.32*midiGain*m.gain(3)*s->velocity/127.*
                             std::min({1.,t*150,(top->end-cursor)*100})*
-                            sin(2*dsp::pi*440*exp2((top->pitch-69)/12.)*t/(step*rate));
+                            sin(angular[top->pitch]*t/(step*rate));
                         left+=v; right+=v;
                     }
                 }
                 cursor += step;
-                if(loop && cursor>=hi-1e-10) cursor=lo+std::max(0.,cursor-hi);
+                if(loop && cursor>=hi-1e-10) {cursor=lo+std::max(0.,cursor-hi); seekEvents=true;}
             }
             for (int c = 0; c < channels; c++)
                 output[c][j] = (add?output[c][j]:0.f) + float(std::clamp(gain * (c ? right : left),-1.,1.));

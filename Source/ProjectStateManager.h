@@ -36,11 +36,12 @@ inline bool restore(std::string text, Project &p, std::filesystem::path &path, b
           p.simple >> p.bass >> p.sync >> p.from >> p.to >> count) ||
         magic != "CE1" || count > 100000 || volume < 0 || volume > 100 || p.length < 0 ||
         p.length > 86400 || p.key < -1 || p.key >= 24 || p.bpm < 0 || p.bpm > 999 || p.grid < 0 ||
-        p.grid > 64 || p.octave < 1 || p.octave > 7 || abs(double(p.transpose)) > 48 || p.velocity < 1 ||
+        p.grid > 64 || p.octave < 1 || p.octave > 7 || abs(double(p.transpose)) > 48 || p.meter < 0 || p.meter > 32 || p.velocity < 1 ||
         p.velocity > 127 || p.from < 0 || p.to < 0 || p.to > p.length || p.from > p.length ||
         p.offset < 0 || p.offset > 2)
         return false;
     path = std::filesystem::u8path(file);
+    p.chords.clear();
     double prev = 0;
     for (size_t i = 0; i < count; i++) {
         ChordBlock c;

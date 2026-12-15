@@ -63,6 +63,7 @@ class PluginProcessor final : public SingleComponentEffect {
     tresult PLUGIN_API getState(IBStream *stream) override {
         std::lock_guard guard(session.lock);
         auto data = serialize(session.p, session.path, session.high, session.volume);
+        if(data.size()>64000000) return kResultFalse;
         int32 n = int32(data.size());
         if (stream->write(&n, 4, nullptr) != kResultOk)
             return kResultFalse;
@@ -70,7 +71,7 @@ class PluginProcessor final : public SingleComponentEffect {
     }
     tresult PLUGIN_API setState(IBStream *stream) override {
         int32 n = 0, read = 0;
-        if (stream->read(&n, 4, &read) != kResultOk || read != 4 || n <= 0 || n > 16000000)
+        if (stream->read(&n, 4, &read) != kResultOk || read != 4 || n <= 0 || n > 64000000)
             return kResultFalse;
         std::string data(n, ' ');
         if (stream->read(data.data(), n, &read) != kResultOk || read != n)
@@ -103,9 +104,9 @@ class PluginProcessor final : public SingleComponentEffect {
 BEGIN_FACTORY_DEF("Chord Extractor", "", "")
 #ifdef CE_CAPTURE
 DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass, "Chord Extractor FX",
-           0, "Fx|Analyzer", "0.4.0", kVstVersionString, PluginProcessor::make)
+           0, "Fx|Analyzer", "0.5.0-rc1", kVstVersionString, PluginProcessor::make)
 #else
 DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass, "Chord Extractor", 0,
-           "Instrument|Synth", "0.4.0", kVstVersionString, PluginProcessor::make)
+           "Instrument|Synth", "0.5.0-rc1", kVstVersionString, PluginProcessor::make)
 #endif
 END_FACTORY

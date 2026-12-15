@@ -58,6 +58,10 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
 
     int lane=1;
     int seen = -1;
+    double paintedPosition=-1, paintedTempo=-1;
+    bool paintedBusy=false;
+    int paintedMode=-1;
+    std::string paintedStatus;
     double zoom = 1;
     struct Button {
         RECT rect;
@@ -93,6 +97,11 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         s.status = saveMidi(path, s.p, s.host) && dragFile(path) ? "MIDI dropped" : "Use Export MIDI";
     }
     void paint(Canvas g) {
+        paintedPosition=s.position;
+        paintedTempo=s.host;
+        paintedBusy=s.busy;
+        paintedMode=s.mode;
+        paintedStatus=s.status;
         auto &p = s.p;
         if (seen != s.revision) {
             seen = s.revision;
@@ -437,6 +446,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         auto &s = view->s;
         try {
             if (msg == WM_MOUSEWHEEL) {
+                InvalidateRect(h,nullptr,FALSE);
                 std::lock_guard guard(s.lock);
                 if (s.busy)
                     return 0;
@@ -490,7 +500,11 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
                 return 0;
             }
             if (msg == WM_TIMER) {
-                InvalidateRect(h, nullptr, FALSE);
+                std::lock_guard guard(s.lock);
+                if(s.busy || view->paintedBusy || view->seen!=s.revision ||
+                   view->paintedPosition!=s.position || view->paintedMode!=s.mode ||
+                   view->paintedTempo!=s.host || view->paintedStatus!=s.status)
+                    InvalidateRect(h, nullptr, FALSE);
                 return 0;
             }
             if (msg == WM_ERASEBKGND)
@@ -540,6 +554,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
                 double amount = view->time(GET_X_LPARAM(lp)) - view->anchor;
                 if (!s.busy && view->seen == s.revision && std::abs(amount) > .001) {
                     view->checkpoint(s.p);
+                    InvalidateRect(h,nullptr,FALSE);
                     view->move(s.p, view->moving, view->edge, amount);
                     s.publish();
                 }

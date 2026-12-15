@@ -29,13 +29,19 @@ std::shared_ptr<Audio> loadAudio(const std::filesystem::path &path, const std::a
     unsigned ch = wave ? wav.channels : mp3.channels;
     if (!ch || ch > 64 || a->rate < 8000 || a->rate > 384000)
         throw std::runtime_error("Unsupported format");
+    // Avoid geometric reallocation for long inputs with a known duration.
+    const auto frames = wave ? wav.totalPCMFrameCount : mp3.totalPCMFrameCount;
+    if (frames && frames <= 200000000) {
+        a->stereo.reserve(size_t(frames)*2);
+        a->peaks.reserve(size_t(frames+255)/256);
+    }
     std::vector<float> buf(4096 * ch);
     while (!cancel) {
         auto count = wave ? drwav_read_pcm_frames_f32(&wav, 4096, buf.data())
                           : drmp3_read_pcm_frames_f32(&mp3, 4096, buf.data());
         if (!count)
             break;
-        if (a->stereo.size() > 400000000)
+        if (a->stereo.size()/2 + count > 200000000)
             throw std::runtime_error("File exceeds memory limit");
         float peak = 0;
         for (size_t i = 0; i < count; i++) {
