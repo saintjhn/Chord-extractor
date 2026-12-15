@@ -1,3 +1,11 @@
+# 0.6.0-alpha.1 · carga neuronal
+
+Pruebas con el anfitrión de Windows bajo Wine y un WAV de 13,85 segundos. En ambos VST3, con el modelo instalado y sin las DLL adyacentes, Hybrid recuperó el análisis mediante DSP (13 bloques). Tras copiar las DLL, ambos devolvieron Hybrid (18 bloques). AI Notes en el instrumento devolvió 78 bloques. Se verificaron los campos del proyecto, sin medir la precisión musical.
+
+Para repetir, en un directorio de prueba aislado con host.exe y el módulo correspondiente, ejecutar `host.exe clip.wav hybrid` y `host.exe --fx clip.wav hybrid`. Usar `fallback` en lugar de `hybrid` en una copia sin las DLL. Se requiere el modelo local y audio con acordes. La prueba FX de captura independiente sigue disponible con `host.exe --fx`.
+
+La captura FX y la exportación MIDI pasaron a 44,1, 48 y 96 kHz. Quedan pendientes en Windows con FL Studio el mensaje exacto de la instalación afectada, la copia del informe y el aviso del instalador en un sistema sin Visual C++ x64. La ausencia de ONNX simulada no identifica la causa del fallo original.
+
 # 0.5.0-rc1 · bloque 7
 
 [Compilación y pruebas de Windows Server 2022 con MSVC](https://github.com/saintjhn/Chord-extractor/actions/runs/49527256712). El ZIP contiene la compilación MinGW x64 comprobada bajo Wine. El host de prueba abrió el editor y se verificó la captura FX a 44,1, 48 y 96 kHz. La inspección visual cubrió la forma de onda y los controles en el tamaño inicial. El núcleo pasó CTest y la ejecución con ASan y UBSan en Linux.

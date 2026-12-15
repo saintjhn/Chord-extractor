@@ -6,7 +6,7 @@
 
 Consulta el [diagnóstico de IA](DIAGNOSTICO-IA.md). Pulsa el indicador inferior tras analizar para copiar el informe. Para volver a la versión anterior descarga [0.5.0-rc1](https://github.com/saintjhn/Chord-extractor/releases/tag/v0.5.0-rc1).
 
-Para analizar un archivo, abre el instrumento en el Channel Rack, arrastra el WAV o MP3 y pulsa Analyze. Para capturar durante la reproducción usa el efecto del Mixer. Guarda una copia del proyecto antes de probar esta versión sin firma. Consulta [mediciones y pruebas pendientes](PRUEBAS.md). Para volver a [0.4.0](https://github.com/saintjhn/Chord-extractor/tree/5c64068/downloads), cierra el DAW, sustituye ambas carpetas VST3 por las anteriores y abre la copia.
+Para analizar un archivo, abre el instrumento en el Channel Rack, arrastra el WAV o MP3 y pulsa Analyze. Para capturar durante la reproducción usa el efecto del Mixer. Guarda una copia del proyecto antes de probar esta versión sin firma. Consulta [mediciones y pruebas pendientes](PRUEBAS.md). Para cambiar de versión cierra el DAW y sustituye las dos carpetas VST3 completas.
 
 ### Grabar desde el Mixer de FL Studio
 

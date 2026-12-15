@@ -259,7 +259,8 @@ int main(int argc, char **argv) {
         ReleaseDC(child, dc);
         assert(background != CLR_INVALID && button != CLR_INVALID && background != button);
         SendMessageW(child, WM_PAINT, 0, 0);
-        if(fx)testCapture(child,component);
+        if(fx && argc == 2)testCapture(child,component);
+        else if(fx) exercise(child, component, argv[2], argc > 3 ? argv[3] : "");
         else if (argc > 1)
             exercise(child, component, argv[1], argc > 2 ? argv[2] : "");
         view->removed();
