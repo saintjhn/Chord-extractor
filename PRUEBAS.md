@@ -1,3 +1,12 @@
+# 0.6.0-alpha.4 · auditoría de estabilidad
+
+- Estado del proyecto. Se guarda el modo solicitado por separado del resultado. Tests/core.cpp comprueba los cuatro modos, el retorno a DSP, la lectura del formato anterior y el rechazo de modos truncados o fuera de rango.
+- Escritura VST3. Tests/host.cpp simula un flujo que indica éxito pero omite un byte. Ambos módulos deben devolver un error al anfitrión.
+- Edición. Se comprueba qué bloques admiten comandos de plantilla. Se invalidan arrastres y menús pendientes al cambiar la revisión del proyecto.
+- Audio. Se comprueban los búferes de salida antes de procesar. La prueba FX cubre captura, restauración y exportación en tres frecuencias de muestreo.
+
+Verificación manual pendiente en FL Studio x64 sobre Windows 10 y 11. Cambiar de Hybrid a AI Notes sin volver a analizar, guardar una copia y abrirla. Deben mantenerse el selector AI Notes y las notas anteriores. Examinar también el menú de un intervalo sin fundamental y comprobar que conserva las notas.
+
 # 0.6.0-alpha.3 · Hybrid
 
 Tests/Intervals.h comprueba la recuperación de dos alturas simultáneas, silencios, octavas duplicadas, transposición y restauración. También cubre un arpegio con pausas, el rechazo de voces superpuestas y un ataque grave con y sin apoyo de su octava.

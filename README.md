@@ -2,7 +2,15 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Versión de prueba 0.6.0-alpha.3 · intervalos y arpegios en Hybrid
+## Versión de prueba 0.6.0-alpha.4 · correcciones de estabilidad
+
+El selector conserva el modo elegido al guardar, incluso si el último análisis usó DSP por un fallo neuronal. El indicador informa del último análisis de la sesión. Al recuperar proyectos anteriores, el modo inicial se deduce del resultado guardado.
+
+En intervalos y arpegios sin fundamental definida se ocultan los comandos de plantilla que podían borrar las notas. Para convertirlos en acordes, asigna primero una fundamental. Guarda una copia antes de actualizar. Las versiones anteriores pueden rechazar proyectos guardados con alpha.4.
+
+[Descargar alpha.3](https://github.com/saintjhn/Chord-extractor/releases/tag/v0.6.0-alpha.3)
+
+### Intervalos y arpegios en Hybrid
 
 Hybrid conserva dos alturas sostenidas durante un hueco armónico de al menos 150 ms y muestra sus nombres juntos. En acordes reconocidos puede conservar los ataques sucesivos de tres o más notas distintas de la armonía cuando no se solapan. Los arpegios superpuestos o con otras voces pueden seguir apareciendo como acordes completos.
 
@@ -85,7 +93,7 @@ Una pista seleccionada genera MIDI tipo 0. Varias pistas generan tipo 1 con pist
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.6.0-alpha.3
+## Descargas · v0.6.0-alpha.4
 
 | Archivo | Uso |
 | --- | --- |
@@ -142,7 +150,7 @@ Descarga [ONNX Runtime CPU 1.22.1 x64](https://github.com/microsoft/onnxruntime/
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.6.0-alpha.3 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.6.0-alpha.4 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 
