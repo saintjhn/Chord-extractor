@@ -1,0 +1,2 @@
+30b5673204dfee11401e21696e27a4a10c0ecda074fc688f2e693c6abbb7108c  ChordExtractor-Setup-x64.exe
+ea4ab91166eda09363841d795316f2457eddcca8e579ea64483db4d884a6745b  ChordExtractor-Windows-x64.zip

@@ -1,0 +1,129 @@
+#pragma once
+#include "Model.h"
+#include <fstream>
+struct Block {
+    double start, end;
+    Notes notes;
+    int low;
+};
+inline double tempo(const Project &p) { return p.bpm > 0 ? p.bpm : 120; }
+inline std::vector<Block> render(const Project &p) {
+    std::vector<Block> blocks;
+    Notes previous;
+    double unit = p.grid ? 240. / tempo(p) / p.grid : 0;
+    auto snap = [&](double t) { return unit ? p.offset + round((t - p.offset) / unit) * unit : t; };
+    for (auto &c : p.chords) {
+        if (c.root < 0)
+            continue;
+        double start = std::max(0., snap(c.start)), end = std::min(p.length, snap(c.end));
+        if (end <= start)
+            continue;
+        int root = (p.octave + 1) * 12 + c.root;
+        Notes notes;
+        for (int n : types[c.type].intervals) {
+            if (p.simple && notes.size() == 3)
+                break;
+            notes.push_back(root + n);
+        }
+        int bass = c.bass < 0 ? c.root : c.bass;
+        if (p.invert && bass != c.root) {
+            notes.erase(
+                std::remove_if(notes.begin(), notes.end(), [&](int m) { return m % 12 == bass; }),
+                notes.end());
+            notes.insert(notes.begin(), root - (c.root - bass + 12) % 12);
+        }
+        if (p.lead && !previous.empty()) {
+            Notes best = notes;
+            double cost = 1e9;
+            for (size_t j = 0; j < notes.size(); j++) {
+                for (int delta = -24; delta <= 12; delta += 12) {
+                    double d = .3 * abs(notes.front() + delta - root);
+                    for (size_t k = 0; k < notes.size(); k++)
+                        d += abs(notes[k] + delta - previous[std::min(k, previous.size() - 1)]);
+                    if (d < cost) {
+                        best = notes;
+                        for (int &m : best)
+                            m += delta;
+                        cost = d;
+                    }
+                }
+                int next = notes.front() + 12;
+                notes.erase(notes.begin());
+                notes.push_back(next);
+                std::sort(notes.begin(), notes.end());
+            }
+            notes = best;
+        }
+        if (!c.custom.empty())
+            notes = c.custom;
+        previous = notes;
+        for (int &n : notes)
+            n = std::clamp(n + p.transpose, 0, 127);
+        std::sort(notes.begin(), notes.end());
+        notes.erase(std::unique(notes.begin(), notes.end()), notes.end());
+        blocks.push_back({start, end, notes,
+                          p.bass ? std::clamp((p.octave - 1) * 12 + bass + p.transpose, 0, 127) : -1});
+    }
+    return blocks;
+}
+using Bytes = std::vector<unsigned char>;
+inline void put(Bytes &b, unsigned v, int count) {
+    while (count--)
+        b.push_back((v >> (8 * count)) & 255);
+}
+inline void delta(Bytes &b, unsigned t) {
+    unsigned char bytes[5];
+    int n = 0;
+    bytes[n++] = t & 127;
+    while ((t >>= 7) != 0)
+        bytes[n++] = (t & 127) | 128;
+    while (n)
+        b.push_back(bytes[--n]);
+}
+inline Bytes midi(const Project &p, double host) {
+    Bytes out = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 1, 0, (unsigned char)(p.bass ? 3 : 2), 1, 224};
+    auto track = [&](Bytes b) {
+        b.insert(b.end(), {0, 255, 47, 0});
+        out.insert(out.end(), {'M', 'T', 'r', 'k'});
+        put(out, unsigned(b.size()), 4);
+        out.insert(out.end(), b.begin(), b.end());
+    };
+    Bytes meta = {0, 255, 81, 3};
+    put(meta, unsigned(round(60000000 / (p.sync && host > 0 ? host : tempo(p)))), 3);
+    if (p.meter)
+        meta.insert(meta.end(), {0, 255, 88, 4, (unsigned char)p.meter, 2, 24, 8});
+    track(meta);
+    auto blocks = render(p);
+    for (int channel = 0; channel <= (p.bass ? 1 : 0); channel++) {
+        Bytes events;
+        unsigned last = 0;
+        auto tick = [&](double s) { return unsigned(std::max(0., round((s - p.from) * tempo(p) * 8))); };
+        for (auto &b : blocks) {
+            double start = std::max(b.start, p.from), end = std::min(b.end, p.to > 0 ? p.to : p.length);
+            if (end <= start)
+                continue;
+            auto notes = channel ? Notes{b.low} : b.notes;
+            for (int off = 0; off < 2; off++) {
+                unsigned now = std::max(last, tick(off ? end : start));
+                if (off && now == tick(start))
+                    now++;
+                for (int n : notes) {
+                    delta(events, now - last);
+                    last = now;
+                    events.push_back((off ? 128 : 144) + channel);
+                    events.push_back(n);
+                    events.push_back(off ? 0 : p.velocity);
+                }
+            }
+        }
+        track(events);
+    }
+    return out;
+}
+inline bool saveMidi(const std::filesystem::path &path, const Project &p, double host) {
+    auto bytes = midi(p, host);
+    std::ofstream file(path, std::ios::binary);
+    file.write((const char *)bytes.data(), bytes.size());
+    file.close();
+    return bool(file);
+}

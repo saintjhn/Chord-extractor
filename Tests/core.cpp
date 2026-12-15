@@ -1,0 +1,103 @@
+#undef NDEBUG
+#include "AudioAnalysisEngine.h"
+#include "BeatDetectionEngine.h"
+#include "ChordEditor.h"
+#include "KeyDetectionEngine.h"
+#include "MidiGenerationEngine.h"
+#include "Session.h"
+#include <cassert>
+#include <iostream>
+int main() {
+    Audio a;
+    a.rate = 8000;
+    a.stereo.resize(160000);
+    for (int i = 0; i < 20; i++)
+        a.stereo[i * 8000] = 1;
+    Project p;
+    detectBeat(a, p);
+    assert(p.bpm == 120);
+    assert(detectKey({6, 0, 3, 0, 4, 4, 0, 5, 0, 3, 0, 2}) == 0);
+    std::atomic<bool> cancel{false};
+    a.rate = 44100;
+    a.stereo.assign(2 * 10 * a.rate, 0);
+    std::vector<Notes> song = {
+        {48, 60, 64, 67}, {45, 57, 60, 64}, {41, 53, 57, 60}, {43, 55, 59, 62, 65}, {}};
+    for (int i = 0; i < a.rate * 10; i++)
+        for (int m : song[i / (2 * a.rate)]) {
+            float v = .12 * sin(2 * dsp::pi * 440 * exp2((m - 69) / 12.) * i / a.rate);
+            a.stereo[i * 2] += v;
+            a.stereo[i * 2 + 1] += v;
+        }
+    for (bool high : {false, true}) {
+        auto result = dsp::analyse(a, high, cancel);
+        int correct = 0;
+        result.bass = true;
+        auto blocks = render(result);
+        assert(blocks[0].notes == Notes({60, 64, 67}));
+        assert(saveMidi(high ? "high.mid" : "fast.mid", result, 120));
+        for (auto &c : result.chords) {
+            std::cout << c.start << " " << c.label() << " ";
+            for (int i = 0; i < 5; i++)
+                if (c.start <= 2 * i + 1 && c.end > 2 * i + 1 &&
+                    c.label() == std::vector<std::string>{"C", "Am", "F", "G7", "N"}[i])
+                    correct++;
+        }
+        std::cout << "correct " << correct << "/5" << std::endl;
+        assert(correct >= 4);
+    }
+    for (int i = 0; i < int(types.size()); i++) {
+        Profile x{};
+        for (int n : types[i].intervals)
+            x[n % 12] = 1;
+        auto c = classify(x, 0);
+        assert(c.root == 0 && c.type == i);
+    }
+    Profile single{};
+    single[4] = 1;
+    assert(classify(single, 4).root < 0);
+    assert(classify({1, 0, 0, 0, 1, 0, 0, 1}, 4).label() == "C/E");
+    Project test;
+    test.length = 10;
+    ChordEditor edit;
+    edit.add(test, 0);
+    edit.split(test, 1);
+    assert(test.chords.size() == 2);
+    edit.selected = {0, 1};
+    edit.merge(test);
+    assert(test.chords.size() == 1);
+    edit.move(test, 0, 0, 2);
+    edit.checkpoint(test);
+    edit.toggle(test, 0, 65);
+    assert(test.chords[0].custom.size() == 4);
+    edit.history(test, false);
+    assert(test.chords[0].custom.empty());
+    edit.history(test, true);
+    test.sync = true;
+    test.bass = true;
+    test.from = 2;
+    test.to = 3;
+    test.bpm = 120;
+    Project stored;
+    std::filesystem::path path;
+    bool high;
+    int value;
+    assert(restore(serialize(test, "song.wav", true, 33), stored, path, high, value));
+    assert(stored.chords[0].custom.size() == 4 && stored.sync && value == 33 && high &&
+           path == "song.wav");
+    assert(!restore("broken", stored, path, high, value));
+    assert(saveMidi("range.mid", test, 90));
+    Session s;
+    s.audio = std::make_shared<Audio>(a);
+    s.p = test;
+    s.publish();
+    float left[512], right[512];
+    float *outputs[] = {left, right};
+    for (double rate : {44100., 48000., 96000.})
+        for (int mode : {1, 2}) {
+            s.seek = 2;
+            s.mode = mode;
+            s.process(outputs, 2, 512, rate);
+            assert(*std::max_element(left, left + 512) > .01);
+            assert(std::abs(s.position.load() - 2 - 512 / rate) < 1e-8);
+        }
+}

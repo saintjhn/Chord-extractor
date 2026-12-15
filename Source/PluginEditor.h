@@ -1,0 +1,425 @@
+#pragma once
+#include "Session.h"
+#include "ChordEditor.h"
+#include "PianoRollViewer.h"
+#include "public.sdk/source/common/pluginview.h"
+#include <commdlg.h>
+#include <shellapi.h>
+#include <shlobj.h>
+#include <windowsx.h>
+struct DragSource final : IDropSource {
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void **out) override {
+        *out = nullptr;
+        if (id != IID_IUnknown && id != IID_IDropSource)
+            return E_NOINTERFACE;
+        *out = this;
+        AddRef();
+        return S_OK;
+    }
+    ULONG refs = 1;
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        auto n = --refs;
+        if (!n)
+            delete this;
+        return n;
+    }
+    HRESULT STDMETHODCALLTYPE QueryContinueDrag(BOOL escape, DWORD keys) override {
+        return escape ? DRAGDROP_S_CANCEL : (keys & MK_LBUTTON) ? S_OK : DRAGDROP_S_DROP;
+    }
+    HRESULT STDMETHODCALLTYPE GiveFeedback(DWORD) override { return DRAGDROP_S_USEDEFAULTCURSORS; }
+};
+inline bool dragFile(const std::filesystem::path &path) {
+    if (FAILED(OleInitialize(nullptr)))
+        return false;
+    IShellItem *item = nullptr;
+    IDataObject *data = nullptr;
+    bool ok = false;
+    if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item)))) {
+        if (SUCCEEDED(item->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&data)))) {
+            DWORD effect = 0;
+            auto source = new DragSource;
+            ok = DoDragDrop(data, source, DROPEFFECT_COPY, &effect) == DRAGDROP_S_DROP;
+            source->Release();
+            data->Release();
+        }
+        item->Release();
+    }
+    OleUninitialize();
+    return ok;
+}
+class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer, public ChordEditor {
+    Session &s;
+    HWND win = nullptr;
+    HFONT font = nullptr;
+
+    int seen = -1;
+    double zoom = 1;
+    struct Button {
+        RECT rect;
+        std::function<void()> action;
+    };
+    std::vector<Button> buttons;
+    void file(bool save) {
+        wchar_t name[32768] = {};
+        OPENFILENAMEW dialog{};
+        dialog.lStructSize = sizeof(dialog);
+        dialog.hwndOwner = win;
+        dialog.lpstrFile = name;
+        dialog.nMaxFile = 32768;
+        dialog.lpstrFilter = save ? L"MIDI\0*.mid\0" : L"Audio\0*.wav;*.mp3\0";
+        dialog.lpstrDefExt = save ? L"mid" : nullptr;
+        dialog.Flags = OFN_NOCHANGEDIR | OFN_EXPLORER | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
+        if (save) {
+            if (GetSaveFileNameW(&dialog))
+                s.status = saveMidi(name, s.p, s.host) ? "MIDI saved" : "Write failed";
+        } else if (GetOpenFileNameW(&dialog))
+            s.launch(name, false);
+    }
+    void drag() {
+        auto path = std::filesystem::temp_directory_path() /
+                    (L"Chords-" + std::to_wstring(GetTickCount64()) + L".mid");
+        s.status = saveMidi(path, s.p, s.host) && dragFile(path) ? "MIDI dropped" : "Use Export MIDI";
+    }
+    void paint(Canvas g) {
+        auto &p = s.p;
+        if (seen != s.revision) {
+            seen = s.revision;
+            reset();
+            left = 0;
+            zoom = 1;
+        }
+        span = std::max(.01, p.length / zoom);
+        left = std::clamp(left, 0., std::max(0., p.length - span));
+        g.box(0, 0, width, height, bg);
+        buttons.clear();
+        auto button = [&](int x, int y, int w, std::string label, std::function<void()> fn,
+                          bool on = false) {
+            g.box(x, y, w, 34, on ? mint : panel);
+            g.text(x + 3, y, w - 6, 34, label, on ? bg : ink);
+            buttons.push_back({{x, y, x + w, y + 34}, fn});
+        };
+        g.text(18, 15, 155, 34, "CHORD EXTRACTOR", mint, false);
+        button(176, 15, 105, "Load Audio", [this] { file(false); });
+        button(
+            288, 15, 90, "Analyze",
+            [this] {
+                if (s.audio)
+                    s.launch(s.path, true);
+            },
+            true);
+        button(385, 15, 132, s.high ? "High Accuracy" : "Fast Mode", [this] { s.high = !s.high; });
+        g.text(524, 15, 110, 34, p.bpm ? std::to_string(int(round(p.bpm))) + " BPM" : "BPM ?", muted);
+        g.text(634, 15, 96, 34,
+               p.key < 0 ? "Key ?"
+                         : std::string(names[p.key % 12]) + (p.key < 12 ? " major" : " minor"));
+        button(width - 252, 15, 108, "Drag MIDI", [this] { drag(); });
+        button(width - 137, 15, 117, "Export MIDI", [this] { file(true); }, true);
+        draw(g, p, s.audio.get());
+        if (!s.audio)
+            g.text(54, 95, width - 74, 100, s.status, muted);
+        static const std::vector<Block> empty;
+        auto *playback = s.current.load();
+        PianoRollViewer::paint(g, p, playback ? playback->blocks : empty, selected);
+        int pos = x(s.position);
+        if (pos >= 54 && pos < width - 20)
+            g.box(pos, 90, 2, height - 245, ink);
+        int bottom = height - 144;
+        int w = (width - 40) / 9;
+        auto row = [&](int i, std::string label, std::function<void()> fn, bool on = false) {
+            button(20 + i % 9 * w, bottom + i / 9 * 41, w - 6, label, fn, on);
+        };
+        row(0, "Play Audio", [this] { s.mode = 1; }, s.mode == 1);
+        row(1, "Play MIDI", [this] { s.mode = 2; }, s.mode == 2);
+        row(2, "Pause", [this] { s.mode = 0; });
+        row(3, "Stop", [this] {
+            s.mode = 0;
+            s.seek = 0;
+        });
+        row(4, "Vol " + std::to_string(s.volume.load()), [this] { s.volume = (s.volume + 5) % 105; });
+        row(5, p.grid ? "Grid 1/" + std::to_string(p.grid) : "Grid Off", [&p] {
+            p.grid = p.grid == 32 ? 0 : p.grid ? p.grid * 2 : 4;
+        });
+        row(6, "Semi " + std::to_string(p.transpose),
+            [&p] { p.transpose = p.transpose >= 12 ? -12 : p.transpose + 1; });
+        row(7, "Oct " + std::to_string(p.octave), [&p] { p.octave = p.octave == 7 ? 1 : p.octave + 1; });
+        row(8, "Vel " + std::to_string(p.velocity),
+            [&p] { p.velocity = p.velocity >= 127 ? 1 : std::min(127, p.velocity + 5); });
+        row(9, p.simple ? "Triads" : "Extended", [&p] { p.simple = !p.simple; });
+        row(10, "Voice lead", [&p] { p.lead = !p.lead; }, p.lead);
+        row(11, "Inversions", [&p] { p.invert = !p.invert; }, p.invert);
+        row(12, "Bass track", [&p] { p.bass = !p.bass; }, p.bass);
+        row(
+            13, p.sync ? "Host " + std::to_string(int(s.host.load())) : "Original",
+            [&p] { p.sync = !p.sync; }, p.sync);
+        row(14, "Zoom -", [this] { zoom = std::max(1., zoom / 2); });
+        row(15, "Zoom +", [this] {
+            zoom = std::min(2048., zoom * 2);
+            left = std::max(0., s.position.load() - span / 4);
+        });
+        row(16, "<", [this] { left -= span * .7; });
+        row(17, ">", [this] { left += span * .7; });
+        button(width - 191, height - 57, 80, "Undo", [this] { history(s.p, false); });
+        button(width - 105, height - 57, 80, "Redo", [this] { history(s.p, true); });
+        g.text(20, height - 57, width - 230, 30,
+               s.status + (p.to > 0 ? "   |   Export range " + std::to_string(p.from) + " - " +
+                                          std::to_string(p.to)
+                                    : "   |   Right-click chords to edit   /   Ctrl + click to select   "
+                                      "/   Click notes to toggle"),
+               muted, false);
+    }
+    int moving = -1, edge = 0;
+    double anchor = 0;
+    void context(double t) {
+        auto &p = s.p;
+        HMENU menu = CreatePopupMenu();
+        auto item = [&](int code, const char *name) { AppendMenuA(menu, MF_STRING, code, name); };
+        item(1, "Add C in gap");
+        item(2, "Split here");
+        item(3, "Merge selection");
+        item(4, "Delete selection");
+        item(5, "No chord");
+        item(6, "Export selection");
+        item(7, "Export full song");
+        item(8, "Reset manual notes");
+        for (int j = 0; j < 3; j++) {
+            HMENU sub = CreatePopupMenu();
+            for (int k = 0; k < (j == 1 ? int(types.size()) : 12); k++)
+                AppendMenuA(sub, MF_STRING, 100 * (j + 1) + k,
+                            j == 1 ? (k ? types[k].name : "Major") : names[k]);
+            AppendMenuA(menu, MF_POPUP, (UINT_PTR)sub, j == 0 ? "Root" : j == 1 ? "Quality" : "Bass");
+        }
+        POINT pt;
+        GetCursorPos(&pt);
+        int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, win, nullptr);
+        DestroyMenu(menu);
+        if (!cmd)
+            return;
+        checkpoint(p);
+        if (cmd == 1)
+            add(p, t);
+        if (cmd == 2)
+            split(p, t);
+        if (cmd == 3)
+            merge(p);
+        if (cmd == 4) {
+            for (auto i = selected.rbegin(); i != selected.rend(); i++)
+                p.chords.erase(p.chords.begin() + *i);
+            selected.clear();
+        }
+        if (cmd == 6 && !selected.empty()) {
+            p.from = p.chords[*selected.begin()].start;
+            p.to = p.chords[*selected.rbegin()].end;
+        }
+        if (cmd == 7)
+            p.from = p.to = 0;
+        if (cmd >= 100 || cmd == 5 || cmd == 8)
+            for (int i : selected) {
+                auto &c = p.chords[i];
+                if (cmd == 5)
+                    c.root = -1;
+                if (cmd / 100 == 1) {
+                    if (c.root == c.bass)
+                        c.bass = cmd % 100;
+                    c.root = cmd % 100;
+                }
+                if (cmd / 100 == 2)
+                    c.type = cmd % 100;
+                if (cmd / 100 == 3)
+                    c.bass = cmd % 100;
+                c.confidence = 1;
+                c.custom.clear();
+            }
+        s.publish();
+    }
+    void mouse(int px, int py, bool right) {
+        auto &p = s.p;
+        POINT pt{px, py};
+        for (size_t j = 0; j < buttons.size(); j++)
+            if (PtInRect(&buttons[j].rect, pt)) {
+                auto action = buttons[j].action;
+                if (j >= 10 && j <= 18)
+                    checkpoint(p);
+                action();
+                s.publish();
+                return;
+            }
+        double t = time(px);
+        if (py >= 90 && py <= 205)
+            s.seek = std::clamp(t, 0., p.length);
+        if (py < 210 || py >= height - 155 || t < 0 || t >= p.length)
+            return;
+        int i = hit(p, t);
+        bool multi = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+        if (!multi && !(right && selected.count(i)))
+            selected.clear();
+        if (i >= 0) {
+            if (multi && selected.count(i) && !right)
+                selected.erase(i);
+            else
+                selected.insert(i);
+        }
+        if (right) {
+            context(t);
+            return;
+        }
+        if (i < 0)
+            return;
+        if (py >= 274) {
+            checkpoint(p);
+            toggle(p, i, note(py) - p.transpose);
+            s.publish();
+            return;
+        }
+        moving = i;
+        anchor = t;
+        SetCapture(win);
+        edge = abs(px - x(p.chords[i].start)) < 6 ? -1 : abs(px - x(p.chords[i].end)) < 6 ? 1 : 0;
+    }
+    static LRESULT CALLBACK handle(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+        auto *view = (PluginEditor *)GetWindowLongPtrW(h, GWLP_USERDATA);
+        if (!view)
+            return DefWindowProcW(h, msg, wp, lp);
+        auto &s = view->s;
+        try {
+            if (msg == WM_MOUSEWHEEL) {
+                std::lock_guard guard(s.lock);
+                if (s.busy)
+                    return 0;
+                POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+                ScreenToClient(h, &pt);
+                int direction = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? 1 : -1;
+                auto &p = s.p;
+                if (pt.y < 60 && pt.x >= 524 && pt.x < 634) {
+                    view->checkpoint(p);
+                    p.bpm = std::clamp(tempo(p) + direction, 30., 300.);
+                } else if (pt.y >= view->height - 144 && pt.y < view->height - 110) {
+                    int index = (pt.x - 20) / ((view->width - 40) / 9);
+                    if (index == 4)
+                        s.volume = std::clamp(s.volume.load() + direction, 0, 100);
+                    if (index >= 6 && index <= 8)
+                        view->checkpoint(p);
+                    if (index == 6)
+                        p.transpose = std::clamp(p.transpose + direction, -12, 12);
+                    if (index == 7)
+                        p.octave = std::clamp(p.octave + direction, 1, 7);
+                    if (index == 8)
+                        p.velocity = std::clamp(p.velocity + direction, 1, 127);
+                } else {
+                    double pivot = view->time(pt.x);
+                    view->zoom = std::clamp(view->zoom * (direction > 0 ? 2. : .5), 1., 2048.);
+                    view->left = pivot - (pivot - view->left) * p.length / view->zoom / view->span;
+                    return 0;
+                }
+                s.publish();
+                return 0;
+            }
+            if (msg == WM_TIMER) {
+                InvalidateRect(h, nullptr, FALSE);
+                return 0;
+            }
+            if (msg == WM_ERASEBKGND)
+                return 1;
+            if (msg == WM_PAINT) {
+                PAINTSTRUCT ps;
+                auto dest = BeginPaint(h, &ps);
+                HDC dc = CreateCompatibleDC(dest);
+                auto bmp = CreateCompatibleBitmap(dest, view->width, view->height);
+                auto old = SelectObject(dc, bmp);
+                SelectObject(dc, view->font);
+                SetBkMode(dc, TRANSPARENT);
+                {
+                    std::lock_guard guard(s.lock);
+                    view->paint({dc});
+                }
+                BitBlt(dest, 0, 0, view->width, view->height, dc, 0, 0, SRCCOPY);
+                SelectObject(dc, old);
+                DeleteObject(bmp);
+                DeleteDC(dc);
+                EndPaint(h, &ps);
+                return 0;
+            }
+            if (msg == WM_DROPFILES) {
+                wchar_t file[32768];
+                auto drop = (HDROP)wp;
+                auto n = DragQueryFileW(drop, 0, file, 32768);
+                DragFinish(drop);
+                std::lock_guard guard(s.lock);
+                if (n && !s.busy)
+                    s.launch(file, false);
+                return 0;
+            }
+            if (msg == WM_CAPTURECHANGED) {
+                view->moving = -1;
+                return 0;
+            }
+            if (msg == WM_LBUTTONUP && view->moving >= 0) {
+                std::lock_guard guard(s.lock);
+                double amount = view->time(GET_X_LPARAM(lp)) - view->anchor;
+                if (!s.busy && view->seen == s.revision && std::abs(amount) > .001) {
+                    view->checkpoint(s.p);
+                    view->move(s.p, view->moving, view->edge, amount);
+                    s.publish();
+                }
+                view->moving = -1;
+                ReleaseCapture();
+                return 0;
+            }
+            if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) {
+                std::lock_guard guard(s.lock);
+                if (!s.busy && view->seen == s.revision)
+                    view->mouse(GET_X_LPARAM(lp), GET_Y_LPARAM(lp), msg == WM_RBUTTONDOWN);
+                InvalidateRect(h, nullptr, FALSE);
+                return 0;
+            }
+        } catch (...) {
+            return 0;
+        }
+        return DefWindowProcW(h, msg, wp, lp);
+    }
+
+  public:
+    PluginEditor(Session &session) : s(session) { rect = {0, 0, width, height}; }
+    ~PluginEditor() override {
+        if (win)
+            removed();
+    }
+    Steinberg::tresult PLUGIN_API attached(void *parent, Steinberg::FIDString type) override {
+        if (!parent || strcmp(type, Steinberg::kPlatformTypeHWND))
+            return Steinberg::kResultFalse;
+        win = CreateWindowExW(WS_EX_ACCEPTFILES, L"STATIC", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
+                              0, 0, width, height, (HWND)parent, nullptr, GetModuleHandleW(nullptr),
+                              nullptr);
+        if (!win)
+            return Steinberg::kResultFalse;
+        font = CreateFontW(-15, 0, 0, 0, 550, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0,
+                           L"Segoe UI");
+        SetWindowLongPtrW(win, GWLP_USERDATA, (LONG_PTR)this);
+        SetWindowLongPtrW(win, GWLP_WNDPROC, (LONG_PTR)handle);
+        SetTimer(win, 1, 60, nullptr);
+        return CPluginView::attached(parent, type);
+    }
+    Steinberg::tresult PLUGIN_API removed() override {
+        if (win) {
+            KillTimer(win, 1);
+            DestroyWindow(win);
+            DeleteObject(font);
+            win = nullptr;
+        }
+        return CPluginView::removed();
+    }
+    Steinberg::tresult PLUGIN_API canResize() override { return Steinberg::kResultTrue; }
+    Steinberg::tresult PLUGIN_API checkSizeConstraint(Steinberg::ViewRect *r) override {
+        r->right = r->left + std::max(1000, int(r->getWidth()));
+        r->bottom = r->top + std::max(620, int(r->getHeight()));
+        return Steinberg::kResultTrue;
+    }
+    Steinberg::tresult PLUGIN_API onSize(Steinberg::ViewRect *r) override {
+        checkSizeConstraint(r);
+        width = r->getWidth();
+        height = r->getHeight();
+        if (win)
+            MoveWindow(win, 0, 0, width, height, TRUE);
+        return CPluginView::onSize(r);
+    }
+};

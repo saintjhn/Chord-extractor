@@ -1,0 +1,68 @@
+# Chord Extractor
+
+**Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
+
+## Descargas · v0.1.0
+
+| Archivo | Uso |
+| --- | --- |
+| [Instalador para Windows x64](downloads/ChordExtractor-Setup-x64.exe) | Instalación automática con permisos de administrador |
+| [VST3 en ZIP](downloads/ChordExtractor-Windows-x64.zip) | Instalación manual |
+| [Sumas SHA-256](downloads/SHA256.txt) | Verificación de las descargas |
+
+En GitHub, abre el archivo y pulsa **Download raw file**. Para obtener el proyecto completo, selecciona **Code → Download ZIP**. Los dos paquetes de Windows están en la carpeta `downloads`.
+
+**Estado de la versión** · Evaluación. Se ha probado con un host VST3 mínimo bajo Wine. Sigue pendiente verificar la compatibilidad con FL Studio en Windows 10 y 11. Consulta el [informe de pruebas](PRUEBAS.md) para ver las mediciones de precisión y los límites del reconocimiento.
+
+## Cómo funciona
+
+Abre Chord Extractor en el Channel Rack e importa el archivo directamente en el plugin. El análisis se realiza en segundo plano, sin necesidad de reproducir la Playlist ni de enrutar audio desde el Mixer. Esta versión trabaja con archivos y carece de captura en tiempo real.
+
+1. Selecciona **Load Audio** y elige una canción.
+2. Pulsa **Analyze** y revisa los bloques de acordes y sus notas.
+3. Alterna **Play Audio** y **Play MIDI** para comparar la fuente y el resultado.
+4. Ajusta las notas o los acordes y pulsa **Export MIDI**. Importa el archivo en el piano roll de tu instrumento favorito.
+
+## Instalar en FL Studio
+
+1. Cierra el DAW. Ejecuta ChordExtractor-Setup-x64.exe y conserva la carpeta predeterminada. El instalador requiere permisos de administrador y carece de firma digital.
+2. Como alternativa, extrae el ZIP y copia la carpeta completa Chord Extractor.vst3 en C:\Program Files\Common Files\VST3\. Evita duplicados. Para desinstalar, cierra el DAW y retira esa carpeta.
+3. En FL Studio x64 abre Options → Manage plugins → Find installed plugins. Busca Chord Extractor y añádelo al Channel Rack como instrumento. El host debe procesar audio para oír la preescucha. Si el wrapper suspende la instancia en silencio, desactiva Smart disable para ella.
+4. Abre Load Audio o arrastra un WAV o MP3 desde el Explorador. Elige Fast Mode o High Accuracy y pulsa Analyze. Un análisis nuevo reemplaza la edición de acordes. Guarda una copia MIDI antes de repetirlo.
+5. Con Export MIDI guarda el archivo. Abre el piano roll del instrumento de destino y usa su menú File → Import MIDI file. Elige el canal 1 para los acordes y el 2 para el bajo opcional. También puedes probar Drag MIDI sobre el destino. Windows y el host determinan si se admite el arrastre. Este método crea archivos Chords-*.mid en la carpeta temporal del usuario.
+
+## Editar y escuchar
+
+- Play Audio reproduce la fuente y Play MIDI activa un sintetizador sinusoidal interno. Pause conserva la posición y Stop vuelve al principio. Pulsa sobre la onda para situarte. Utiliza la rueda para ampliar y los botones < y > para desplazarte.
+- El color indica la familia. Verde para mayores, violeta para menores, azul para suspendidos, rojo para disminuidos y ámbar para otras variantes y extensiones. N significa evidencia insuficiente. El porcentaje es una puntuación heurística de ajuste. Los cambios manuales de símbolo se marcan al 100 %. La regla muestra segundos y compases estimados desde el pulso detectado. ~ indica una cuadrícula de cuatro tiempos provisional.
+- Selecciona con clic o Ctrl + clic. Botón derecho para editar fundamental, tipo y bajo, crear en un hueco, borrar, dividir o unir bloques contiguos. La unión toma el primer acorde. Para sustituir un N selecciona una fundamental y después el tipo. Los extremos de seis píxeles cambian la duración al arrastrar. El centro mueve el bloque al soltar dentro del espacio libre. Acorta o elimina un vecino para abrir espacio.
+- Pulsa una celda del piano roll para añadir o quitar una nota. Se conserva al menos una. El nombre describe el análisis o la etiqueta elegida, sin recalcularse con las notas manuales. Estas notas tienen prioridad sobre octava, tríadas, inversiones y conducción. Reset manual notes recupera el cálculo. Undo y Redo guardan hasta 48 cambios por ventana.
+- La rueda sobre BPM, volumen, semitonos, octava y velocidad permite el ajuste fino. Grid alterna libre, 1/4, 1/8, 1/16 y 1/32. Los bloques que se reduzcan a cero se omiten. Voice lead busca inversiones cercanas. Bass track añade el bajo detectado o la fundamental. Export selection recorta desde el primer bloque seleccionado hasta el final del último, incluidos los intermedios. Export full song restablece el rango.
+- Original conserva segundos si el reproductor respeta el tempo del archivo. Host conserva los pulsos y escribe el BPM comunicado por el DAW. Afecta a la preescucha de acordes y al MIDI. El audio mantiene su velocidad. Si falta BPM se usan 120 como referencia editable. Un host que ignore el tempo MIDI reproducirá según su proyecto. No se sigue el transporte ni mapas de tempo variables.
+- El proyecto del DAW guarda ruta, resultados, ajustes y notas. Conserva el audio en su ubicación original. Si falta, sigue disponible el MIDI. La recarga del audio es asíncrona.
+
+## Compilación
+
+Instala Visual Studio 2022 con Desarrollo para el escritorio con C++, Windows SDK y CMake 3.20 o posterior. Ejecuta en la carpeta del proyecto desde PowerShell.
+
+    cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+    cmake --build build --config Release
+    ctest --test-dir build -C Release --output-on-failure
+    cmake --install build --config Release --prefix dist
+
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. Las dependencias del plugin vienen en vendor. El binario entregado se compiló desde Linux con MinGW-w64 GCC 14.2 POSIX y CMake 3.31.6. Falta ejecutar la compilación con MSVC.
+
+## Arquitectura y límites
+
+AudioFileLoader usa dr_wav y dr_mp3. Conserva dos canales float en RAM, duplica mono y toma los primeros dos canales en archivos multicanal. Admite entre 8 y 384 kHz, con límite aproximado de 200 millones de fotogramas. La memoria crece con la duración y puede aumentar temporalmente al cargar otra canción. Los picos se calculan cada 256 muestras. PluginProcessor y Session separan el hilo de trabajo del de audio mediante instantáneas y un contador de lectores. El callback interpola linealmente a la frecuencia del host y admite bloques float32. La arquitectura usa el componente único del SDK Steinberg, Win32 y GDI. La vista mínima es 1000 × 620. No hay aplicación independiente ni salida de eventos MIDI en directo.
+
+AudioAnalysisEngine reduce la frecuencia por promedio de grupos y analiza la suma mono mediante ventana Hann, FFT con relleno de ceros e interpolación de picos. Fast usa 2048 muestras y saltos de 160 ms. High usa 4096 y 80 ms, atenúa parciales y reduce notas casi permanentes. ChordDetectionEngine combina perfiles de doce clases, bajo grave, suavizado y 18 plantillas por fundamental. Rechaza evidencia débil y consolida eventos breves. BeatDetectionEngine correlaciona aumentos de energía cada 10 ms entre 60 y 200 BPM y compara acentos ternarios y cuaternarios. KeyDetectionEngine compara perfiles mayores y menores. MidiGenerationEngine genera SMF tipo 1 de 480 PPQ con pista de tempo, compás opcional y canales separados. ChordEditor y ProjectStateManager gestionan cambios y serialización CE1.
+
+Los bajos alternativos, fundamentales ausentes, inversiones ambiguas, acordes con omisiones, afinaciones desplazadas y modulaciones pueden confundir al detector. La suma mono puede cancelar señales en contrafase. Una nota melódica persistente puede interpretarse como extensión y el filtro de High puede retirar un pedal legítimo. El detector de acentos puede doblar o dividir el tempo. No se han implementado CQT, HPSS, separación de instrumentos ni identificación de escalas modales. ONNX Runtime permitiría inferencia local, pero no se ha validado un modelo redistribuible con las 18 clases, inversiones y una mejora medida. Esta versión usa DSP sin pesos de IA.
+
+## Dependencias y licencias
+
+- SDK VST3 de Steinberg, módulos base, pluginterfaces y public.sdk bajo MIT. Se incluyen sus avisos. Repositorios de origen en https://github.com/steinbergmedia/vst3sdk
+- dr_mp3 y dr_wav de David Reid, opción MIT No Attribution. https://github.com/mackron/dr_libs
+- Runtime de GCC bajo GPLv3 con GCC Runtime Library Exception. MinGW-w64 y NSIS incluyen componentes con avisos propios en Licenses. Win32, GDI, COM y Shell son servicios de Windows.
+- music21, NumPy, FFmpeg y Mido se usaron fuera del plugin para pruebas. No se distribuyen audios del corpus ni modelos. Los archivos de referencia se regeneran localmente.

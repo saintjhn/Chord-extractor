@@ -1,0 +1,43 @@
+# Chord Extractor 0.1.0 · informe de validación
+
+## Reconocimiento
+
+Se sintetizaron cuatro voces a partir de dos partituras de J. S. Bach del corpus de music21, con fundamental y dos parciales por voz a 120 BPM. La versión densa añade eco de 120 ms, una nota aguda modulada y ráfagas de ruido por pulso. Se puntuó el símbolo exacto (fundamental y cualidad) en el punto medio de cada evento que music21 clasificó como tríada mayor o menor. Los porcentajes no ponderan duración y excluyen otras cualidades. N cuenta como error. El último par de columnas exige además el bajo correcto.
+
+| Entrada | Fast | High Accuracy | Fast con bajo | High con bajo |
+|---|---:|---:|---:|---:|
+| BWV 269 WAV | 37/49 | 39/49 | 37/49 | 39/49 |
+| BWV 269 denso WAV | 27/49 | 34/49 | 27/49 | 33/49 |
+| BWV 269 denso MP3 192 kb/s | 28/49 | 34/49 | 28/49 | 33/49 |
+| BWV 66.6 WAV | 22/35 | 28/35 | 21/35 | 27/35 |
+| BWV 66.6 denso WAV | 17/35 | 27/35 | 17/35 | 26/35 |
+
+El ajuste de atenuación de notas persistentes se hizo sobre BWV 269. BWV 66.6 se reservó para contrastar el cambio. En este segundo coral High cometió 7 errores de 35 en limpio y 8 de 35 en denso. En los cinco archivos ambos modos devolvieron 120 BPM. No se midió la exactitud general de tempo ni de tonalidad. Los dos corales tienen el mismo tempo sintético y no representan mezclas comerciales.
+
+La prueba sintética independiente C – Am – F – G7 – silencio acertó 5/5 centros en ambos modos. Los cambios esperados eran 2, 4, 6 y 8 s. Fast marcó 1,92, 4, 6,08 y 8,16 s. High marcó 2, 4, 6 y 8,32 s. Las pruebas sobre perfiles ideales cubren 18 plantillas, una inversión y rechazo de una nota aislada. Queda por medir la precisión sobre extensiones, bajos alternativos, voces reales, jazz, géneros electrónicos y demás repertorio.
+
+## Ejecución
+
+- CTest nativo Linux Release y core.exe bajo Wine 10 superaron pruebas de tempo, tonalidad, reconocimiento, edición, estado y reproducción. Mido abrió la exportación de rango en tres pistas, con 90 BPM y duración 1,333334 s para dos pulsos.
+- El host mínimo de Tests/host.cpp cargó el módulo PE x86-64, enumeró la fábrica VST3, creó componente y controlador, adjuntó una ventana en Wine con Xvfb y procesó float32 estéreo a 44,1, 48 y 96 kHz. La prueba con archivo simuló WM_DROPFILES, pulsó Analyze, comparó el estado guardado y restaurado byte a byte y comprobó salida no nula de la preescucha MIDI en las tres frecuencias. MP3 de 31,5 s dio 41 bloques. WAV de 189 s a 48 kHz estéreo dio 244. Este WAV es una repetición del ejemplo denso.
+- El ejecutable measure nativo tardó aproximadamente 0,26 s en Fast y 0,96 s en High para esos 189 s, sin decodificación ni interfaz. El proceso alcanzó unos 130 MiB de memoria residente. Son observaciones de una ejecución en Linux.
+- El instalador NSIS x64 se ejecutó en modo silencioso en un prefijo de Wine. Se verificó por SHA-256 que instaló el binario probado en la carpeta predeterminada.
+- Pendiente en Windows 10 y 11 físicos con FL Studio de 64 bits. Probar escaneo del Plugin Manager, apertura como instrumento, carga por diálogo y arrastre desde Explorer, escucha y edición con zoom, guardado y reapertura de FLP, sincronización a distintos BPM, arrastre de MIDI e importación convencional a otro instrumento. Repetir con varias instancias y cambios de frecuencia. Verificar consumo y estabilidad prolongada. El host mínimo no acredita estos resultados.
+
+## Reproducción de las mediciones
+
+Desde la raíz del proyecto con Python, music21 10.5.2, NumPy 2.5.5 y FFmpeg para el MP3. En Windows con Visual Studio usa build/Release/measure.exe y build/Release/host.exe. En Linux funcionan core y measure.
+
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --config Release
+    ctest --test-dir build -C Release --output-on-failure
+    python Tests/reference.py 269
+    build/measure bach.wav bach.txt
+    build/measure dense.wav bach.txt
+    ffmpeg -i dense.wav -b:a 192k dense.mp3
+    build/measure dense.mp3 bach.txt
+    python Tests/reference.py 66.6
+    build/measure bach.wav bach.txt
+    build/measure dense.wav bach.txt
+
+El generador sobrescribe bach.wav, dense.wav y bach.txt. Para la prueba Windows con ventana ejecuta build/Release/host.exe dense.mp3 desde una sesión de escritorio. Los tests del núcleo escriben archivos MIDI en el directorio de trabajo.

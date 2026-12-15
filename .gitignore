@@ -1,0 +1,12 @@
+/build*/
+/dist/
+/out/
+/.vs/
+CMakeUserPresets.json
+/ChordExtractor-Setup-x64.exe
+/*.mid
+/bach.txt
+/bach.wav
+/dense.wav
+/dense.mp3
+__pycache__/

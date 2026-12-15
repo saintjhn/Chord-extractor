@@ -1,0 +1,54 @@
+#pragma once
+#include "Model.h"
+#include <iomanip>
+#include <sstream>
+inline std::string serialize(const Project &p, const std::filesystem::path &path, bool high,
+                             int volume) {
+    std::ostringstream s;
+    s.imbue(std::locale::classic());
+    s << std::setprecision(17) << "CE1 " << std::quoted(path.u8string()) << " " << high << " " << volume
+      << " " << p.length << " " << p.bpm << " " << p.key << " " << p.meter << " " << p.offset << " "
+      << p.velocity << " " << p.octave << " " << p.transpose << " " << p.grid << " " << p.invert << " "
+      << p.lead << " " << p.simple << " " << p.bass << " " << p.sync << " " << p.from << " " << p.to
+      << " " << p.chords.size() << "\n";
+    for (auto &c : p.chords) {
+        s << c.start << " " << c.end << " " << c.root << " " << c.type << " " << c.bass << " "
+          << c.confidence << " " << c.custom.size();
+        for (int n : c.custom)
+            s << " " << n;
+        s << "\n";
+    }
+    return s.str();
+}
+inline bool restore(std::string text, Project &p, std::filesystem::path &path, bool &high, int &volume) {
+    std::istringstream s(text);
+    s.imbue(std::locale::classic());
+    std::string magic, file;
+    size_t count;
+    if (!(s >> magic >> std::quoted(file) >> high >> volume >> p.length >> p.bpm >> p.key >> p.meter >>
+          p.offset >> p.velocity >> p.octave >> p.transpose >> p.grid >> p.invert >> p.lead >>
+          p.simple >> p.bass >> p.sync >> p.from >> p.to >> count) ||
+        magic != "CE1" || count > 100000 || volume < 0 || volume > 100 || p.length < 0 ||
+        p.length > 86400 || p.key < -1 || p.key >= 24 || p.bpm < 0 || p.bpm > 999 || p.grid < 0 ||
+        p.grid > 64 || p.octave < 1 || p.octave > 7 || abs(double(p.transpose)) > 48 || p.velocity < 1 ||
+        p.velocity > 127 || p.from < 0 || p.to < 0 || p.to > p.length || p.from > p.length ||
+        p.offset < 0 || p.offset > 2)
+        return false;
+    path = std::filesystem::u8path(file);
+    double prev = 0;
+    for (size_t i = 0; i < count; i++) {
+        ChordBlock c;
+        size_t num;
+        if (!(s >> c.start >> c.end >> c.root >> c.type >> c.bass >> c.confidence >> num) ||
+            c.start < prev || c.end <= c.start || c.end > p.length + .0001 || num > 128 || c.root < -1 ||
+            c.root > 11 || c.type < 0 || size_t(c.type) >= types.size() || c.bass < -1 || c.bass > 11)
+            return false;
+        c.custom.resize(num);
+        for (int &n : c.custom)
+            if (!(s >> n) || n < 0 || n > 127)
+                return false;
+        prev = c.end;
+        p.chords.push_back(c);
+    }
+    return true;
+}
