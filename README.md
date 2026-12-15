@@ -2,7 +2,19 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Versión experimental 0.3.0 · bloque 5
+## Versión experimental 0.4.0 · bloque 6
+
+### Grabar desde el Mixer de FL Studio
+
+El instalador incluye dos VST3 x64. **Chord Extractor** mantiene el instrumento del Channel Rack y su identificador anterior. **Chord Extractor FX** es el efecto estéreo para el Mixer. Ambos comparten el modelo local opcional.
+
+1. Cierra FL Studio, instala y vuelve a escanear con Options → Manage plugins → Find installed plugins. Para instalación manual copia las dos carpetas .vst3 completas del ZIP en `C:\Program Files\Common Files\VST3`.
+2. Asigna el audio a un insert del Mixer. Carga **Chord Extractor FX** en una ranura de ese insert. Recibirá la señal en ese punto de la cadena. Para capturar toda la mezcla colócalo en el Master. Desactiva Smart disable si el host suspende el procesamiento.
+3. Pulsa **FX / Record**, reproduce el fragmento y observa la forma de onda roja. Pulsa **Stop recording** antes de cerrar el editor y espera a que se cargue la toma. El cierre del editor detiene la grabación. La captura es manual y registra todos los bloques recibidos, incluidos los silencios. No sigue automáticamente Play/Stop del DAW.
+4. Detén la Playlist para evitar sumar la entrada y la preescucha. Selecciona **Hybrid**, pulsa **Analyze**, revisa el resultado y usa **Export MIDI** o **Drag MIDI**. Si falta el modelo puedes utilizar Fast Mode o High Accuracy. El análisis se realiza después de grabar.
+5. Guarda el proyecto después de finalizar la toma. Los archivos WAV estéreo de 32 bits flotantes se guardan en `%LOCALAPPDATA%\ChordExtractor\Captures` con un nombre único. El proyecto conserva la ruta, no incrusta el WAV. Conserva estos archivos o cópialos al trasladar el proyecto. El plugin no borra automáticamente las tomas. A 48 kHz se necesitan aproximadamente 23 MB por minuto.
+
+El audio del Mixer pasa sin procesamiento durante la captura. La escucha interna se suma a la entrada cuando la activas. La grabación admite hasta 200 millones de fotogramas (unos 69 minutos a 48 kHz), con el límite adicional de la memoria disponible al cargar el WAV. Si cambia la frecuencia de muestreo, se alcanza el límite o se agota el búfer de escritura, el efecto detiene la toma y avisa de captura parcial. Revisa la duración antes de analizar.
 
 ### Panel lateral y piano roll
 
@@ -57,7 +69,7 @@ Una pista seleccionada genera MIDI tipo 0. Varias pistas generan tipo 1 con pist
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.3.0
+## Descargas · v0.4.0
 
 | Archivo | Uso |
 | --- | --- |
@@ -77,7 +89,7 @@ Cierra FL Studio y ejecuta el nuevo instalador en la misma ubicación. Si usas e
 
 ## Cómo funciona
 
-Abre Chord Extractor en el Channel Rack e importa el archivo directamente en el plugin. El análisis se realiza en segundo plano, sin necesidad de reproducir la Playlist ni de enrutar audio desde el Mixer. Esta versión trabaja con archivos y carece de captura en tiempo real.
+Abre Chord Extractor en el Channel Rack e importa el archivo directamente en el plugin. El análisis se realiza en segundo plano, sin necesidad de reproducir la Playlist ni de enrutar audio desde el Mixer. Para grabar en el Mixer utiliza Chord Extractor FX.
 
 1. Selecciona **Load Audio** y elige una canción.
 2. Pulsa **Analyze** y revisa los bloques de acordes y sus notas.
@@ -114,7 +126,7 @@ Descarga [ONNX Runtime CPU 1.22.1 x64](https://github.com/microsoft/onnxruntime/
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.3.0 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.4.0 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 

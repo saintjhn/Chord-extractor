@@ -111,10 +111,20 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
             g.text(x + 3, y, w - 6, 34, label, on ? bg : ink);
             buttons.push_back({{x, y, x + w, y + 34}, fn});
         };
+#ifdef CE_CAPTURE
+        auto &rec=s.recorder;
+        g.box(18,15,151,34,rec.pending?RGB(193,46,74):RGB(89,35,53));
+        g.text(18,15,151,34,rec.pending?(rec.running?"Stop recording":"Saving WAV"):"FX   /   Record");
+#else
         g.text(18, 15, 155, 34, "CHORD EXTRACTOR", mint, false);
+#endif
         button(176, 15, 105, "Load Audio", [this] { file(false); });
         button(
-            288, 15, 90, s.busy ? "Cancel" : "Analyze",
+            288, 15, 90,
+#ifdef CE_CAPTURE
+            rec.pending ? "Stop" :
+#endif
+            s.busy ? "Cancel" : "Analyze",
             [this] {
                 if (s.audio)
                     s.launch(s.path, true);
@@ -139,6 +149,20 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         }
         if (!s.audio)
             g.text(238, 95, width - 258, 100, s.status, muted);
+#ifdef CE_CAPTURE
+        if(rec.pending){
+            g.box(238,65,width-258,143,panel);
+            auto count=rec.head.load(),rate=rec.rate.load();
+            auto bins=rate>=8000?count/(rate/50):0;
+            int w=width-258;
+            unsigned first=bins>unsigned(w)?bins-w:0;
+            for(unsigned k=first;k<bins;++k){
+                int h=rec.peaks[k%1024].load()/2;
+                g.box(238+int(k-first),149-h,1,1+2*h,RGB(255,111,135));
+            }
+            g.text(245,66,w-12,25,count?"REC  "+std::to_string(count/rate)+" s   /   Stereo   /   "+std::to_string(rate)+" Hz":"Waiting for mixer input",ink,false);
+        }
+#endif
         static const std::vector<Block> empty;
         auto *playback = s.current.load();
         PianoRollViewer::paint(g, p, playback ? playback->blocks : empty, selected);
@@ -525,6 +549,19 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
             }
             if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) {
                 std::lock_guard guard(s.lock);
+#ifdef CE_CAPTURE
+                if(s.recorder.pending && msg==WM_LBUTTONDOWN && GET_Y_LPARAM(lp)>=15 &&
+                   GET_Y_LPARAM(lp)<49 && GET_X_LPARAM(lp)>=288 && GET_X_LPARAM(lp)<378){
+                    s.recorder.running=false;
+                    return 0;
+                }
+                if(msg==WM_LBUTTONDOWN && GET_X_LPARAM(lp)>=18 && GET_X_LPARAM(lp)<169 &&
+                    GET_Y_LPARAM(lp)>=15 && GET_Y_LPARAM(lp)<49){
+                    if(s.recorder.pending)s.recorder.running=false;
+                    else if(!s.busy)s.launch({},false,false,true);
+                    return 0;
+                }
+#endif
                 if (s.busy && msg == WM_LBUTTONDOWN && GET_X_LPARAM(lp) >= 288 &&
                     GET_X_LPARAM(lp) < 378 && GET_Y_LPARAM(lp) >= 15 && GET_Y_LPARAM(lp) < 49)
                     s.cancel = true;
@@ -572,6 +609,11 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         return CPluginView::attached(parent, type);
     }
     Steinberg::tresult PLUGIN_API removed() override {
+#ifdef CE_CAPTURE
+        s.recorder.running=false;
+        s.mode=0;
+        s.seek=0;
+#endif
         if (win) {
             if (registered) RevokeDragDrop(win);
             registered = false;

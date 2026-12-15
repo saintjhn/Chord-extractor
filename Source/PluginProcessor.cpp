@@ -6,7 +6,11 @@
 #include "public.sdk/source/vst/vstsinglecomponenteffect.h"
 using namespace Steinberg;
 using namespace Steinberg::Vst;
+#ifdef CE_CAPTURE
+static const FUID uid(0xB18F7E4B, 0xF5A54C77, 0xAA8B342A, 0x8BB94762);
+#else
 static const FUID uid(0x1048DF21, 0x114C4B22, 0xAAF4CB30, 0x81320029);
+#endif
 class PluginProcessor final : public SingleComponentEffect {
   public:
     static FUnknown *make(void *) { return static_cast<IAudioProcessor *>(new PluginProcessor); }
@@ -15,7 +19,11 @@ class PluginProcessor final : public SingleComponentEffect {
         auto result = SingleComponentEffect::initialize(context);
         if (result == kResultOk) {
             addAudioOutput(STR16("Stereo"), SpeakerArr::kStereo);
+#ifdef CE_CAPTURE
+            addAudioInput(STR16("Stereo In"), SpeakerArr::kStereo);
+#else
             addEventInput(STR16("MIDI"), 16);
+#endif
         }
         return result;
     }
@@ -27,8 +35,27 @@ class PluginProcessor final : public SingleComponentEffect {
         if (d.processContext && (d.processContext->state & ProcessContext::kTempoValid))
             session.host = d.processContext->tempo;
         if (d.numOutputs && d.outputs[0].numChannels && d.symbolicSampleSize == kSample32) {
+#ifdef CE_CAPTURE
+            auto out = d.outputs[0].channelBuffers32;
+            if (!out || d.numSamples <= 0 || d.outputs[0].numChannels != 2)
+                return kResultOk;
+            for (int c = 0; c < 2; ++c) {
+                auto in = d.numInputs && d.inputs[0].numChannels > c && d.inputs[0].channelBuffers32 &&
+                                  !(d.inputs[0].silenceFlags & (1ull << c))
+                              ? d.inputs[0].channelBuffers32[c]
+                              : nullptr;
+                if (!in)
+                    std::fill_n(out[c], d.numSamples, 0.f);
+                else if (out[c] != in)
+                    std::copy_n(in, d.numSamples, out[c]);
+            }
+            session.recorder.push(out, d.numSamples, unsigned(processSetup.sampleRate));
+            if (session.mode || session.seek >= 0)
+                session.process(out, 2, d.numSamples, processSetup.sampleRate, true);
+#else
             session.process(d.outputs[0].channelBuffers32, d.outputs[0].numChannels, d.numSamples,
                             processSetup.sampleRate);
+#endif
             d.outputs[0].silenceFlags = 0;
         }
         return kResultOk;
@@ -74,6 +101,11 @@ class PluginProcessor final : public SingleComponentEffect {
     }
 };
 BEGIN_FACTORY_DEF("Chord Extractor", "", "")
-DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass,
-           "Chord Extractor", 0, "Instrument|Synth", "0.3.0", kVstVersionString, PluginProcessor::make)
+#ifdef CE_CAPTURE
+DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass, "Chord Extractor FX",
+           0, "Fx|Analyzer", "0.4.0", kVstVersionString, PluginProcessor::make)
+#else
+DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass, "Chord Extractor", 0,
+           "Instrument|Synth", "0.4.0", kVstVersionString, PluginProcessor::make)
+#endif
 END_FACTORY

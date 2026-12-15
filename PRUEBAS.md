@@ -1,3 +1,15 @@
+# 0.4.0 · bloque 6
+
+El host mínimo de Windows bajo Wine ejecutó `host.exe --fx` con el VST3 de efecto. La prueba genera Do mayor estéreo con canales distintos. Alterna búferes compartidos y separados, compara la salida y el WAV con cada muestra original, pulsa Analyze, exporta el estado analizado a MIDI y recarga el estado en la misma instancia. Comprueba también el primer bloque reproducido tras recuperar el WAV y que la escucha se detiene al cerrar el editor.
+
+| Frecuencia | Fotogramas | Duración MIDI | Notas |
+|---|---:|---:|---|
+| 44 100 Hz | 88 200 | 2 s | 60, 64, 67 |
+| 48 000 Hz | 1 152 000 | 24 s | 60, 64, 67 |
+| 96 000 Hz | 192 000 | 2 s | 60, 64, 67 |
+
+La prueba de 48 kHz cruza el límite circular del búfer de 1 048 576 fotogramas. Se repitieron las pruebas de instrumento con AI Notes, Hybrid y retorno a DSP. Falta validar el escaneo de ambas variantes, el transporte y la reapertura del proyecto en FL Studio sobre Windows 10 y 11.
+
 # 0.3.0 · bloque 5
 
 CTest comprobó la unión de notas superiores sostenidas, el filtrado de un evento de 40 ms, el estado del mezclador, solo, silencio y exportación. En el ejemplo sintético de un segundo Mido leyó Chords (60, 64, 67), Bass (36) y Melody (72, 76) por los canales 1, 2 y 3. La exportación individual de Melody conservó ambas notas, canal 3 y duración. El algoritmo elige el tono más agudo activo entre las alturas aceptadas, descarta máximos fuera de MIDI 48–100, une repeticiones con menos de 35 ms de separación y descarta duraciones menores de 70 ms.

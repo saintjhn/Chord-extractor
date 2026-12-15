@@ -1,6 +1,6 @@
 Unicode true
 Target amd64-unicode
-Name "Chord Extractor 0.3.0"
+Name "Chord Extractor 0.4.0"
 OutFile "ChordExtractor-Setup-x64.exe"
 RequestExecutionLevel admin
 InstallDir "$COMMONFILES64\VST3"
@@ -15,5 +15,9 @@ Section
  File "README.md"
  File "Tools\MIDI.html"
  SetOutPath "$INSTDIR\Chord Extractor.vst3\Contents\Resources\Licenses"
+ File "Licenses\*.txt"
+ SetOutPath "$INSTDIR\Chord Extractor FX.vst3\Contents\x86_64-win"
+ File "dist\Chord Extractor FX.vst3\Contents\x86_64-win\*.*"
+ SetOutPath "$INSTDIR\Chord Extractor FX.vst3\Contents\Resources\Licenses"
  File "Licenses\*.txt"
 SectionEnd

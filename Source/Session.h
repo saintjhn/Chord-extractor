@@ -5,6 +5,7 @@
 #include "Neural.h"
 #include <mutex>
 #include <thread>
+#include "Capture.h"
 struct Playback {
     std::shared_ptr<Audio> audio;
     std::vector<Block> blocks;
@@ -15,6 +16,9 @@ struct Playback {
     std::vector<LeadNote> melody;
 };
 struct Session {
+#ifdef CE_CAPTURE
+    Recorder recorder;
+#endif
     std::recursive_mutex lock;
     Project p;
     std::filesystem::path path;
@@ -44,7 +48,7 @@ struct Session {
         if (!readers.load())
             snapshots.erase(snapshots.begin(), snapshots.end() - 1);
     }
-    void launch(std::filesystem::path file, bool analyse, bool recover = false) {
+    void launch(std::filesystem::path file, bool analyse, bool recover = false, bool record = false) {
         if (busy)
             return;
         if (worker.joinable())
@@ -54,10 +58,16 @@ struct Session {
         cancel = false;
         progress = 0;
         bool accurate = high, ai = useAI, fuseAI = hybrid;
+#ifdef CE_CAPTURE
+        if(record){mode=0; recorder.arm(); status="Recording input";}
+#endif
         busy = true;
         try {
-            worker = std::thread([this, file, source, accurate, ai, fuseAI, analyse, recover] {
+            worker = std::thread([this, file, source, accurate, ai, fuseAI, analyse, recover, record]() mutable {
                 try {
+#ifdef CE_CAPTURE
+                    if(record)file=recorder.save(cancel);
+#endif
                     auto a = analyse ? source : loadAudio(file, cancel);
                     if (!a)
                         throw std::runtime_error("Load audio first");
@@ -110,10 +120,23 @@ struct Session {
                         status = analyse ? message : recover ? "Restored" : "Ready to analyse";
                     } else
                         status = "Cancelled";
+#ifdef CE_CAPTURE
+                    if(record){
+                        recorder.pending=false;
+                        if(recorder.interrupted)status="Capture interrupted - partial WAV";
+                    }
+#endif
                     busy = false;
                 } catch (...) {
                     std::lock_guard guard(lock);
                     busy = false;
+#ifdef CE_CAPTURE
+                    if(record){
+                        recorder.stop();recorder.pending=false;
+                        status=recorder.head?"Capture failed - check disk":"No input recorded";
+                        return;
+                    }
+#endif
                     status = cancel    ? "Cancelled"
                              : recover ? "Source missing - MIDI available"
                                        : "Load or analysis failed";
@@ -121,11 +144,14 @@ struct Session {
             });
         } catch (...) {
             busy = false;
+#ifdef CE_CAPTURE
+            if(record){recorder.stop();recorder.pending=false;}
+#endif
             status = "Worker unavailable";
         }
     }
     double cursor = 0;
-    void process(float **output, int channels, int frames, double rate) {
+    void process(float **output, int channels, int frames, double rate, bool add=false) {
         readers++;
         auto *s = current.load();
         int play = mode.load();
@@ -203,7 +229,7 @@ struct Session {
                 if(loop && cursor>=hi-1e-10) cursor=lo+std::max(0.,cursor-hi);
             }
             for (int c = 0; c < channels; c++)
-                output[c][j] = float(std::clamp(gain * (c ? right : left),-1.,1.));
+                output[c][j] = (add?output[c][j]:0.f) + float(std::clamp(gain * (c ? right : left),-1.,1.));
         }
         if (s && play && cursor >= s->length) {
             mode.compare_exchange_strong(play, 0);

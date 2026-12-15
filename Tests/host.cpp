@@ -1,3 +1,4 @@
+#include "../Source/MidiGenerationEngine.h"
 #include "../Source/ProjectStateManager.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/gui/iplugview.h"
@@ -120,8 +121,98 @@ void exercise(HWND child, IComponent *component, const char *file, std::string m
     click(50,490); // mix
 }
 
+void testCapture(HWND child,IComponent *component) {
+    IAudioProcessor *proc=nullptr;
+    assert(component->getBusCount(kAudio,kInput)==1);
+    assert(component->queryInterface(IAudioProcessor_iid,(void**)&proc)==kResultOk);
+    auto click=[&](int x){
+        InvalidateRect(child,nullptr,TRUE);
+        UpdateWindow(child);
+        SendMessageW(child,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(x,29));
+        SendMessageW(child,WM_LBUTTONUP,0,MAKELPARAM(x,29));
+    };
+    std::filesystem::path prior;
+    for(int rate:{44100,48000,96000}){
+        ProcessSetup setup{kRealtime,kSample32,512,double(rate)};
+        assert(proc->setupProcessing(setup)==kResultOk);
+        component->setActive(true);
+        proc->setProcessing(true);
+        click(65);
+        int total=rate==48000?rate*24:rate*2;
+        auto sample=[&](int i){return float(.15*(sin(i*6.283185307*261.63/rate)+sin(i*6.283185307*329.63/rate)+sin(i*6.283185307*392/rate)));};
+        for(int i=0;i<total;i+=512){
+            float l[512],r[512],ol[512],orr[512];
+            float *a[]={l,r},*b[]={ol,orr};
+            AudioBusBuffers in{},out{};
+            in.numChannels=out.numChannels=2;
+            in.channelBuffers32=a;
+            out.channelBuffers32=i%1024?a:b;
+            ProcessData d;
+            d.numSamples=std::min(512,total-i);
+            d.numInputs=d.numOutputs=1; d.inputs=&in; d.outputs=&out;
+            for(int j=0;j<d.numSamples;j++){l[j]=sample(i+j);r[j]=l[j]*.5f;}
+            assert(proc->process(d)==kResultOk);
+            for(int j=0;j<d.numSamples;j++){
+                assert(out.channelBuffers32[0][j]==sample(i+j));
+                assert(out.channelBuffers32[1][j]==sample(i+j)*.5f);
+            }
+            if(i%32768==0)Sleep(2);
+        }
+        click(65);
+        for(int pass=0;pass<2;pass++){
+            bool done=false;
+            for(int retry=0;retry<500 && !done;retry++){
+                Sleep(20);
+                Memory state;
+                assert(component->getState(&state)==kResultOk);
+                Project p;std::filesystem::path path;bool high;int vol;
+                assert(restore(std::string(state.data.begin()+4,state.data.end()),p,path,high,vol));
+                if(path.empty() || path==prior || (pass && p.chords.empty()))continue;
+                assert(p.length==double(total)/rate);
+                if(!pass){
+                    std::atomic<bool> cancel{false};
+                    auto audio=loadAudio(path,cancel);
+                    assert(audio->rate==rate && audio->stereo.size()==size_t(total)*2);
+                    for(int i=0;i<total;i++){
+                        assert(audio->stereo[2*i]==sample(i));
+                        assert(audio->stereo[2*i+1]==sample(i)*.5f);
+                    }
+                    click(320);
+                }else{
+                    assert(saveMidi("fx-"+std::to_string(rate)+".mid",p,120));
+                    prior=path;
+                    assert(component->setState(&state)==kResultOk);
+                    Sleep(400);
+                    Memory restored;
+                    assert(component->getState(&restored)==kResultOk && state.data==restored.data);
+                    InvalidateRect(child,nullptr,TRUE);
+                    UpdateWindow(child);
+                    SendMessageW(child,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(55,529));
+                    float left[512]{},right[512]{};
+                    float *buf[]={left,right};
+                    AudioBusBuffers restoredOut{};
+                    restoredOut.numChannels=2;
+                    restoredOut.channelBuffers32=buf;
+                    ProcessData data;
+                    data.numSamples=512; data.numOutputs=1; data.outputs=&restoredOut;
+                    assert(proc->process(data)==kResultOk);
+                    assert(*std::max_element(left,left+512)>.01);
+                    for(int j=0;j<512;j++)assert(std::abs(left[j]-sample(j)*vol*.01)<.00001);
+                    std::cout<<"Restored capture playback OK"<<std::endl;
+                }
+                done=true;
+            }
+            assert(done);
+        }
+        proc->setProcessing(false);component->setActive(false);
+        std::cout<<"Capture and MIDI "<<rate<<" Hz "<<total<<" frames OK"<<std::endl;
+    }
+    proc->release();
+}
+
 int main(int argc, char **argv) {
-    auto lib = LoadLibraryW(L"Chord Extractor.vst3");
+    bool fx=argc>1 && std::string(argv[1])=="--fx";
+    auto lib = LoadLibraryW(fx?L"Chord Extractor FX.vst3":L"Chord Extractor.vst3");
     if (!lib) {
         std::cerr << "LoadLibrary " << GetLastError();
         return 1;
@@ -168,7 +259,8 @@ int main(int argc, char **argv) {
         ReleaseDC(child, dc);
         assert(background != CLR_INVALID && button != CLR_INVALID && background != button);
         SendMessageW(child, WM_PAINT, 0, 0);
-        if (argc > 1)
+        if(fx)testCapture(child,component);
+        else if (argc > 1)
             exercise(child, component, argv[1], argc > 2 ? argv[2] : "");
         view->removed();
         DestroyWindow(parent);
@@ -193,7 +285,7 @@ int main(int argc, char **argv) {
         d.outputs = &out;
         d.numSamples = 512;
         assert(processor->process(d) == kResultOk);
-        if (argc == 1)
+        if (argc == 1 || fx)
             assert(l[0] == 0 && rbuf[0] == 0);
         else {
             double sum = 0;
