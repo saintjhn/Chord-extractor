@@ -17,7 +17,7 @@ struct Session {
     Project p;
     std::filesystem::path path;
     std::shared_ptr<Audio> audio;
-    bool useAI = false;
+    bool useAI = false, hybrid = false;
     std::atomic<int> progress{0};
     bool high = false, busy = false;
     std::string status = "Drop a WAV or MP3 here";
@@ -51,10 +51,10 @@ struct Session {
         auto source = audio;
         cancel = false;
         progress = 0;
-        bool accurate = high, ai = useAI;
+        bool accurate = high, ai = useAI, fuseAI = hybrid;
         busy = true;
         try {
-            worker = std::thread([this, file, source, accurate, ai, analyse, recover] {
+            worker = std::thread([this, file, source, accurate, ai, fuseAI, analyse, recover] {
                 try {
                     auto a = analyse ? source : loadAudio(file, cancel);
                     if (!a)
@@ -63,20 +63,24 @@ struct Session {
                     std::string message = "Analysis complete";
                     if (analyse && ai) {
                         try {
-                            result = neural::analyse(*a, neural::installed(), cancel, progress);
+                            result = neural::analyse(*a, neural::installed(), cancel, progress, nullptr, fuseAI ? 80 : 99);
                             message = result.chords.empty() ? "AI: no notes detected" : "AI notes ready";
                         } catch (const std::exception &e) {
                             message = std::string("DSP fallback: ") + e.what();
                             progress = 0;
                         }
                     }
-                    if (analyse && !result.neural && !cancel)
+                    if (analyse && result.neural && fuseAI && !cancel) {
+                        result = dsp::analyse(*a, true, cancel, &progress, &result);
+                        message = "Hybrid chords ready";
+                    } else if (analyse && !result.neural && !cancel)
                         result = dsp::analyse(*a, accurate, cancel, &progress);
                     std::lock_guard guard(lock);
                     if (!cancel) {
                         if (!recover) {
                             if (analyse) {
                                 p.neural = result.neural;
+                                p.hybrid = result.hybrid;
                                 p.from = p.to = 0;
                                 p.bpm = result.bpm;
                                 p.offset = result.offset;

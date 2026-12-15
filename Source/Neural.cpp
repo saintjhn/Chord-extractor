@@ -160,7 +160,7 @@ struct Resampler {
     }
 };
 Project analyse(const Audio &a, const Paths &paths, const std::atomic<bool> &cancel,
-                std::atomic<int> &progress, Observer observer) {
+                std::atomic<int> &progress, Observer observer, int limit) {
     if (cancel)
         return {};
     auto engine = std::make_unique<Engine>();
@@ -215,7 +215,7 @@ Project analyse(const Audio &a, const Paths &paths, const std::atomic<bool> &can
                 blocks.push_back({t, end, notes.front() % 12, 0, -1, sum / notes.size(), std::move(notes)});
             }
         }
-        progress = int(99 * std::min(total, start + keep * hop) / total);
+        progress = int(limit * std::min(total, start + keep * hop) / total);
     }
     return result;
 }

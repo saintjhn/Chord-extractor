@@ -1,15 +1,29 @@
+#include "Neural.h"
+#include "MidiGenerationEngine.h"
 #include "AudioAnalysisEngine.h"
 #include <chrono>
 #include <fstream>
 #include <iostream>
 int main(int argc, char **argv) {
-    if (argc != 3)
+    if (argc != 3 && argc != 5)
         return 1;
     std::atomic<bool> stop{false};
     auto audio = loadAudio(argv[1], stop);
-    for (bool high : {false, true}) {
+    for (int mode = 0; mode < (argc == 5 ? 3 : 2); ++mode) {
+        bool high = mode > 0;
         auto begin = std::chrono::steady_clock::now();
-        auto p = dsp::analyse(*audio, high, stop);
+        Project notes;
+        std::atomic<int> progress{0};
+        if (mode == 2)
+            notes = neural::analyse(*audio, {std::filesystem::absolute(argv[3]), argv[4]}, stop, progress);
+        auto p = dsp::analyse(*audio, high, stop, nullptr, mode == 2 ? &notes : nullptr);
+        if (mode == 2) {
+            p.bass = true;
+            saveMidi("hybrid.mid", p, 130);
+            if (std::string(argv[2]) == "-")
+                for (auto &c : p.chords)
+                    std::cout << c.start << " " << c.label() << " ";
+        }
         std::ifstream ref(argv[2]);
         double t;
         int root, type, bass;
@@ -28,12 +42,16 @@ int main(int argc, char **argv) {
                     break;
                 }
         }
-        std::cout << (high ? "High" : "Fast") << " frames=" << count << " correct=" << exact
-                  << " with bass=" << inversion << " N=" << unknown << " bpm=" << p.bpm
-                  << " key=" << p.key << " time="
+        if (std::string(argv[2]) == "-")
+            continue;
+        std::cout << (mode == 2 ? "Hybrid"
+                      : high    ? "High"
+                                : "Fast")
+                  << " frames=" << count << " correct=" << exact << " with bass=" << inversion
+                  << " N=" << unknown << " bpm=" << p.bpm << " key=" << p.key << " time="
                   << std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count()
                   << std::endl;
-        if (count == 0)
+        if (count == 0 && std::string(argv[2]) != "-")
             return 2;
     }
 }

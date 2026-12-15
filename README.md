@@ -2,7 +2,13 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Versión experimental 0.2.0 · bloque 2
+## Versión experimental 0.2.1 · bloque 3
+
+**Hybrid** combina la transcripción local de Basic Pitch con el perfil espectral y las plantillas de acordes. Si ya instalaste el modelo en 0.2.0 puedes conservarlo. Selecciona Fast Mode → High Accuracy → AI Notes → **Hybrid**, pulsa Analyze y comprueba el mensaje **Hybrid chords ready**. Prueba Grid Off y activa Bass track para exportar el bajo por separado. Los segmentos N con bajo pueden conservar una nota grave aunque falte evidencia armónica. Un bajo sostenido atraviesa cambios de acorde sin volver a dispararse en el MIDI.
+
+La ponderación temporal reduce la influencia de adornos breves. No separa fuentes ni produce una pista de melodía independiente. En mezclas ambiguas puede haber cambios falsos, omisiones o inversiones incorrectas.
+
+### Instalación y modo de notas individuales
 
 1. Cierra FL Studio y descomprime el ZIP completo. Ejecuta **ChordExtractor-Setup-x64.exe** o instala manualmente la carpeta VST3 completa. Guarda una copia de tus proyectos antes de probar esta versión.
 2. Ejecuta **InstallModel.exe** como el usuario que abre FL Studio. Con tu confirmación, la utilidad obtiene el modelo de Basic Pitch 0.4.0 del repositorio oficial de Spotify. También admite [nmp.onnx](https://raw.githubusercontent.com/spotify/basic-pitch/v0.4.0/basic_pitch/saved_models/icassp_2022/nmp.onnx) junto al ejecutable para instalar sin conexión. Comprueba SHA-256 antes de guardarlo en `%LOCALAPPDATA%\ChordExtractor\nmp.onnx`. Para retirar el modelo, elimina ese archivo. Los ejecutables de prueba no tienen firma digital.
@@ -10,7 +16,7 @@
 4. Comprueba el mensaje **AI notes ready**, escucha **Play MIDI** y exporta con **Export MIDI**. Empieza con **Grid Off** y el tempo FL. AI Notes muestra grupos de notas activas, conserva las alturas detectadas en Oct 4 y exporta una pista polifónica. Los bloques consecutivos mantienen las notas comunes. Los porcentajes de AI son activaciones aproximadas al inicio del bloque.
 5. Si aparece **DSP fallback**, revisa el modelo, las DLL junto al binario del plugin y el [runtime de Visual C++ x64](https://aka.ms/vs/17/release/vc_redist.x64.exe). El resultado de respaldo usa el detector clásico. Silencio o falta de notas no provocan un cambio automático al DSP.
 
-**Alcance**. En AI Notes no se asignan nombres de acorde ni se separan instrumentos. Las inversiones, la simplificación y la pista de bajo siguen en los dos modos DSP. Las notas pueden editarse haciendo clic por bloque. Los ataques repetidos sin caída de activación pueden quedar unidos y los transitorios muy cortos pueden omitirse. La fusión con la armonía queda para otro bloque.
+**Alcance**. En AI Notes no se asignan nombres de acorde ni se separan instrumentos. Las inversiones, la simplificación y la pista de bajo siguen en los dos modos DSP. Las notas pueden editarse haciendo clic por bloque. Los ataques repetidos sin caída de activación pueden quedar unidos y los transitorios muy cortos pueden omitirse. Para identificar acordes con IA usa Hybrid.
 
 ## Modos de acordes DSP
 
@@ -26,7 +32,7 @@ Con Bass track desactivado se escribe MIDI tipo 0, con tempo y notas en una sola
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.2.0
+## Descargas · v0.2.1
 
 | Archivo | Uso |
 | --- | --- |
@@ -83,7 +89,7 @@ Descarga [ONNX Runtime CPU 1.22.1 x64](https://github.com/microsoft/onnxruntime/
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.2.0 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.2.1 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 

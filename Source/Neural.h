@@ -8,5 +8,5 @@ struct Paths {
 Paths installed();
 using Observer = void (*)(const float *);
 Project analyse(const Audio &, const Paths &, const std::atomic<bool> &, std::atomic<int> &,
-                Observer = nullptr);
+                Observer = nullptr, int limit = 99);
 } // namespace neural

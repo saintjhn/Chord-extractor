@@ -1,3 +1,20 @@
+# 0.2.1 · bloque 3
+
+Se comparó la fundamental y la cualidad en el punto medio de cada evento de referencia. Se usaron dos piezas sintéticas en dos mezclas cada una. Las versiones de una misma pieza comparten etiquetas. Estas mediciones no estiman la precisión general sobre canciones comerciales.
+
+| Referencia | High Accuracy | Hybrid | Hybrid con bajo exacto |
+|---|---:|---:|---:|
+| Primera pieza limpia | 39/49 | 46/49 | 46/49 |
+| Primera pieza densa | 34/49 | 43/49 | 43/49 |
+| Segunda pieza limpia | 28/35 | 34/35 | 33/35 |
+| Segunda pieza densa | 27/35 | 30/35 | 29/35 |
+
+Ejecutar en una carpeta temporal con `measure audio.wav referencia.txt ruta_onnxruntime ruta_nmp.onnx`. El ensayo escribe hybrid.mid a 130 BPM. La referencia usa segundos, fundamental, índice de plantilla y bajo. Se puede usar un guion en lugar del archivo de referencia para listar los cambios sin puntuarlos.
+
+El motor combina ocupación temporal en 320 ms y espectro DSP cada 80 ms. En una prueba C, Am, F, G7 y silencio con cambios cada 2 s se localizaron los inicios en 0, 2, 3,92, 6 y 8 s. El final silencioso se conserva. CTest comprobó también una inversión con adorno breve, bajo aislado y silencio.
+
+El host Windows x64 bajo Wine recuperó el estado y reprodujo a 44,1, 48 y 96 kHz. En el audio de pantalla de 13,85 s obtuvo 18 bloques híbridos, incluidos intervalos sin acorde. El MIDI tuvo 42 entradas de notas armónicas y 10 de bajo. No se dispone de etiquetas para ese fragmento. En el MP3 de 189 s las tres pistas terminaron en el tick 196560 y todas las notas tuvieron cierre. Falta validar en FL Studio sobre Windows real.
+
 # Chord Extractor 0.2.0 · bloque 2
 
 Pruebas de CPU con ONNX Runtime 1.22.1 y Basic Pitch 0.4.0. El modelo se procesa a 22 050 Hz mono con remuestreo sinc, ventanas de 43 844 muestras y avance de 32 768. Se conservan 128 de las 172 posiciones de cada ventana. Se requieren tres posiciones para cambiar el estado de una nota, con umbrales de 0,30 para entrar y 0,20 para salir. Se compensa el retardo de confirmación de dos posiciones. La cancelación es cooperativa entre inferencias.

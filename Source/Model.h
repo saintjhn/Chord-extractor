@@ -47,6 +47,6 @@ struct Project {
     std::vector<ChordBlock> chords;
     int velocity = 90, octave = 4, transpose = 0, grid = 0;
     bool invert = true, lead = false, simple = false, bass = false, sync = false;
-    bool lockSeconds = true, neural = false;
+    bool lockSeconds = true, neural = false, hybrid = false;
     double from = 0, to = 0;
 };

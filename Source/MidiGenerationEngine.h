@@ -117,7 +117,7 @@ inline Bytes midi(const Project &p, double host) {
         Bytes events = bassTrack ? Bytes{} : meta;
         unsigned last = 0;
         // Preserve sustained pitches across changes in other voices.
-        if (p.neural) {
+        if (p.neural || (p.hybrid && channel == 1)) {
             Notes held;
             unsigned previousEnd = 0;
             auto change = [&](unsigned now, const Notes &next) {
@@ -139,7 +139,7 @@ inline Bytes midi(const Project &p, double host) {
                 double start = std::max(b.start, p.from), end = std::min(b.end, p.to > 0 ? p.to : p.length);
                 if (end <= start || tick(end) <= tick(start)) continue;
                 if (tick(start) > previousEnd) change(previousEnd, {});
-                change(tick(start), b.notes);
+                change(tick(start), channel ? Notes{b.low} : b.notes);
                 previousEnd = tick(end);
             }
             change(previousEnd, {});

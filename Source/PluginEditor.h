@@ -118,8 +118,9 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
                     s.launch(s.path, true);
             },
             true);
-        button(385, 15, 132, s.useAI ? "AI Notes" : s.high ? "High Accuracy" : "Fast Mode", [this] {
-            if (s.useAI) s.useAI = s.high = false;
+        button(385, 15, 132, s.hybrid ? "Hybrid" : s.useAI ? "AI Notes" : s.high ? "High Accuracy" : "Fast Mode", [this] {
+            if (s.hybrid) s.hybrid = s.useAI = s.high = false;
+            else if (s.useAI) s.hybrid = true;
             else if (s.high) s.useAI = true;
             else s.high = true;
         }, s.useAI);

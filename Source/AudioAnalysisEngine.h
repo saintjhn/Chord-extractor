@@ -3,6 +3,7 @@
 #include "ChordDetectionEngine.h"
 #include "KeyDetectionEngine.h"
 #include <complex>
+#include "Hybrid.h"
 namespace dsp {
 using Complex = std::complex<double>;
 constexpr double pi = 3.141592653589793;
@@ -79,9 +80,10 @@ inline Frame spectrum(const Audio &a, double time, bool high) {
     }
     return f;
 }
-inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cancel, std::atomic<int> *progress = nullptr) {
+inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cancel, std::atomic<int> *progress = nullptr, const Project *notes = nullptr) {
     Project p;
     p.length = a.length();
+    p.hybrid = notes != nullptr;
     detectBeat(a, p);
     double hop = high ? .08 : .16;
     std::vector<Frame> frames;
@@ -89,7 +91,7 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
     for (double t = hop / 2; t < p.length + hop / 2; t += hop) {
         if (cancel)
             return {};
-        if (progress) *progress = int(80*t/p.length);
+        if (progress) *progress = notes ? 80 + int(15*t/p.length) : int(80*t/p.length);
         auto f = spectrum(a, t, high);
         for (int i = 0; i < 12; i++)
             total[i] += f.chroma[i];
@@ -115,7 +117,7 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
     p.key = detectKey(total);
     for (int j = 0; j < int(frames.size()); j++) {
         if (cancel) return {};
-        if (progress) *progress = 80 + 19*j/int(frames.size());
+        if (progress) *progress = notes ? 95 + 4*j/int(frames.size()) : 80 + 19*j/int(frames.size());
         Profile smooth{}, votes{};
         int span = high ? 2 : 1;
         for (int k = std::max(0, j - span); k <= std::min(int(frames.size()) - 1, j + span); k++) {
@@ -161,10 +163,22 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
         // Keep a stable low pitch even when the harmony remains ambiguous.
         if (c.root < 0 && raw[j].low && raw[j].bass == b - votes.begin() && *b >= span + 2)
             c.bass = raw[j].bass;
+        if (notes)
+            c = fuse(*notes,(j+.5)*hop,smooth,c);
         c.start = j * hop;
         c.end = std::min(p.length, (j + 1) * hop);
         if (c.end <= c.start)
             break;
+        // FFT context spans neighbouring hops. Never sound through a silent hop.
+        if (notes) {
+            auto begin = size_t(std::llround(c.start * a.rate)) * 2;
+            auto end = std::min(a.stereo.size(), size_t(std::llround(c.end * a.rate)) * 2);
+            if (begin < end && std::none_of(a.stereo.begin()+begin, a.stereo.begin()+end,
+                                            [](float x){ return std::abs(x) > .00001f; })) {
+                c.root = c.bass = -1;
+                c.confidence = 0;
+            }
+        }
         if (!p.chords.empty() && p.chords.back().label() == c.label())
             p.chords.back().end = c.end;
         else
@@ -172,7 +186,7 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
     }
     for (size_t i = 1; i + 1 < p.chords.size();) {
         auto &c = p.chords[i];
-        if (c.end - c.start < .205) {
+        if (c.end - c.start < (notes ? .15 : .205) && !(notes && c.root < 0 && c.bass < 0)) {
             p.chords[i - 1].end = c.end;
             p.chords.erase(p.chords.begin() + i);
             if (p.chords[i - 1].label() == p.chords[i].label()) {

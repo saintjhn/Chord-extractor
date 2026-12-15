@@ -64,7 +64,8 @@ void exercise(HWND child, IComponent *component, const char *file, std::string m
             if (p.length > 0 && (!analysed || !p.chords.empty())) {
                 if (analysed) {
                     assert(p.neural == (mode == "ai"));
-                    std::cout << (p.neural ? "AI " : "DSP ");
+                    assert(p.hybrid == (mode == "hybrid"));
+                    std::cout << (p.neural ? "AI " : p.hybrid ? "Hybrid " : "DSP ");
                 }
                 std::cout << p.length << " s, " << p.chords.size() << " blocks" << std::endl;
                 return;
@@ -81,6 +82,7 @@ void exercise(HWND child, IComponent *component, const char *file, std::string m
     };
     if (!mode.empty()) {
         click(430, 30);
+        if (mode == "hybrid" || mode == "fallback") click(430,30);
         click(430, 30);
     }
     click(325, 30);
