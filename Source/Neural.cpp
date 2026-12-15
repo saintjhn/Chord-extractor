@@ -51,15 +51,46 @@ struct Runtime {
 #ifdef _WIN32
         lib = LoadLibraryExW(path.c_str(), nullptr,
                              LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
-        auto get =
-            lib ? reinterpret_cast<decltype(&OrtGetApiBase)>(GetProcAddress(lib, "OrtGetApiBase")) : nullptr;
+        if (!lib) {
+            const DWORD code = GetLastError();
+            std::string error = "onnxruntime.dll load failed (Win32 " + std::to_string(code) + "). ";
+            if (code == ERROR_MOD_NOT_FOUND) {
+                if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+                    error += "Check the DLL beside the VST3. Reinstall the complete bundle.";
+                else {
+                    // Probe only after a failed load. Never change FL Studio's DLL search path.
+                    for (auto name : {"VCRUNTIME140.dll", "VCRUNTIME140_1.dll",
+                                      "MSVCP140.dll", "MSVCP140_1.dll"}) {
+                        auto vc = LoadLibraryExA(name, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+                        if (!vc) {
+                            const DWORD vcCode = GetLastError();
+                            throw std::runtime_error(error + name + " probe failed (Win32 " +
+                                std::to_string(vcCode) + "). Repair Microsoft Visual C++ x64.");
+                        }
+                        FreeLibrary(vc);
+                    }
+                    error += "Check dependent DLLs and reinstall the complete bundle.";
+                }
+            } else if (code == ERROR_BAD_EXE_FORMAT)
+                error += "Check x64 architecture and DLL integrity.";
+            else if (code == ERROR_PROC_NOT_FOUND)
+                error += "Check dependency versions including Visual C++ x64.";
+            throw std::runtime_error(error);
+        }
+        auto get = reinterpret_cast<decltype(&OrtGetApiBase)>(GetProcAddress(lib, "OrtGetApiBase"));
 #else
         lib = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
-        auto get = lib ? reinterpret_cast<decltype(&OrtGetApiBase)>(dlsym(lib, "OrtGetApiBase")) : nullptr;
+        if (!lib)
+            throw std::runtime_error("Cannot load ONNX Runtime");
+        auto get = reinterpret_cast<decltype(&OrtGetApiBase)>(dlsym(lib, "OrtGetApiBase"));
 #endif
-        auto api = get ? get()->GetApi(ORT_API_VERSION) : nullptr;
+        if (!get)
+            throw std::runtime_error("OrtGetApiBase missing. Reinstall ONNX Runtime x64.");
+        auto base = get();
+        auto api = base ? base->GetApi(ORT_API_VERSION) : nullptr;
         if (!api)
-            throw std::runtime_error("ORT unavailable");
+            throw std::runtime_error("ONNX Runtime API " + std::to_string(ORT_API_VERSION) +
+                                     " unavailable. Reinstall the bundled runtime.");
         return api;
     }
 };

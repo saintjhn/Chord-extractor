@@ -26,6 +26,10 @@ struct Session {
     bool useAI = false, hybrid = false;
     std::atomic<int> progress{0};
     bool high = false, busy = false;
+    // Last completed analysis, independent of the next mode and transient export messages.
+    enum class Backend { Untested, DSP, AI, Fallback };
+    Backend backend = Backend::Untested;
+    std::string engineReport;
     std::string status = "Drop a WAV or MP3 here";
     std::atomic<int> volume{65}, mode{0};
     std::atomic<double> host{0}, position{0}, seek{-1};
@@ -73,12 +77,14 @@ struct Session {
                         throw std::runtime_error("Load audio first");
                     Project result;
                     std::string message = "Analysis complete";
+                    std::string failure;
                     if (analyse && ai) {
                         try {
                             result = neural::analyse(*a, neural::installed(), cancel, progress, nullptr, fuseAI ? 80 : 99);
                             message = result.chords.empty() ? "AI: no notes detected" : "AI notes ready";
                         } catch (const std::exception &e) {
-                            message = std::string("DSP fallback: ") + e.what();
+                            failure = e.what();
+                            message = "AI failed. Click AI error for details";
                             progress = 0;
                         }
                     }
@@ -117,6 +123,12 @@ struct Session {
                         publish();
                         revision++;
                         progress = 100;
+                        backend = !analyse ? Backend::Untested : !ai ? Backend::DSP :
+                                  failure.empty() ? Backend::AI : Backend::Fallback;
+                        engineReport = !analyse ? "" : !ai ? "DSP analysis selected." :
+                            std::string(fuseAI ? "Hybrid" : "AI Notes") +
+                            (failure.empty() ? " completed with ONNX Runtime." :
+                             " failed. DSP fallback used.\r\n" + failure);
                         status = analyse ? message : recover ? "Restored" : "Ready to analyse";
                     } else
                         status = "Cancelled";

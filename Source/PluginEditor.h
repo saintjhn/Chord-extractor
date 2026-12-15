@@ -56,6 +56,7 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
     bool registered = false;
     HFONT font = nullptr;
 
+    RECT engineRect() const { return {width - 348, height - 57, width - 197, height - 23}; }
     int lane=1;
     int seen = -1;
     double paintedPosition=-1, paintedTempo=-1;
@@ -278,7 +279,15 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         if (playback)
             for (const auto &block : playback->blocks)
                 if (!block.notes.empty()) covered += block.end - block.start;
-        g.text(20, height - 57, width - 230, 30,
+        const auto badge = engineRect();
+        using Backend = Session::Backend;
+        const bool failed = s.backend == Backend::Fallback;
+        g.box(badge.left, badge.top, 151, 34, failed ? RGB(152,36,55) : panel);
+        g.text(badge.left, badge.top, 151, 34,
+               failed ? "AI error / DSP" : s.backend == Backend::AI ? "AI active" :
+               s.backend == Backend::DSP ? "DSP only" : "Not tested",
+               s.backend == Backend::AI ? mint : ink);
+        g.text(20, height - 57, width - 378, 30,
                (p.length > 0 ? "Audio " + seconds(p.length) + (p.neural ? "   |   Notes " : "   |   Chords ") + seconds(covered)
                    + (p.to > 0 ? "   |   Range " + seconds(p.from) + " - " + seconds(p.to)
                                : "   |   Full song") + "   |   " : "") +
@@ -445,6 +454,21 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
             return DefWindowProcW(h, msg, wp, lp);
         auto &s = view->s;
         try {
+            if (msg == WM_LBUTTONDOWN) {
+                const auto badge = view->engineRect();
+                POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+                if (PtInRect(&badge, pt)) {
+                    std::string report;
+                    {
+                        std::lock_guard guard(s.lock);
+                        report = s.engineReport;
+                    }
+                    if (report.empty()) report = "Run Analyze in Hybrid or AI Notes to test ONNX Runtime.";
+                    report += "\r\n\r\nPress Ctrl+C to copy this report.";
+                    MessageBoxA(h, report.c_str(), "Chord Extractor - Last analysis", MB_OK | MB_ICONINFORMATION);
+                    return 0;
+                }
+            }
             if (msg == WM_MOUSEWHEEL) {
                 InvalidateRect(h,nullptr,FALSE);
                 std::lock_guard guard(s.lock);

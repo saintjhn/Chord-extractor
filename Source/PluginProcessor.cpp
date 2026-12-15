@@ -88,6 +88,8 @@ class PluginProcessor final : public SingleComponentEffect {
         session.mode = 0;
         session.seek = 0;
         session.audio.reset();
+        session.backend = Session::Backend::Untested;
+        session.engineReport.clear();
         session.path = path;
         session.p = std::move(p);
         session.high = high;
@@ -104,9 +106,9 @@ class PluginProcessor final : public SingleComponentEffect {
 BEGIN_FACTORY_DEF("Chord Extractor", "", "")
 #ifdef CE_CAPTURE
 DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass, "Chord Extractor FX",
-           0, "Fx|Analyzer", "0.5.0-rc1", kVstVersionString, PluginProcessor::make)
+           0, "Fx|Analyzer", "0.6.0-alpha.1", kVstVersionString, PluginProcessor::make)
 #else
 DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass, "Chord Extractor", 0,
-           "Instrument|Synth", "0.5.0-rc1", kVstVersionString, PluginProcessor::make)
+           "Instrument|Synth", "0.6.0-alpha.1", kVstVersionString, PluginProcessor::make)
 #endif
 END_FACTORY
