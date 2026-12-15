@@ -1,5 +1,9 @@
 # Chord Extractor
 
+## [Dataset Manager · descargar ZIP para Windows x64](downloads/ChordDatasetManager-Windows-x64.zip)
+
+Herramienta independiente para inventariar carpetas WAV y MIDI, generar pares sintéticos y evaluar el DSP localmente. [Guía de uso](DatasetManager/README.md).
+
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
 ## Versión de prueba 0.6.0-alpha.5 · sincronización MIDI
