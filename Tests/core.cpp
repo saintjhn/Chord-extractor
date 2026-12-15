@@ -94,6 +94,7 @@ int main() {
     assert(smf.size() >= 33 && smf[9] == 0 && smf[11] == 1);
     assert(smf[29] == 0 && smf[30] == 0x90 && smf[32] == test.velocity);
     assert(smf[smf.size() - 2] == 0x2f && smf.back() == 0);
+    assert(saveMidi("single.mid", singleTrack, 90));
     singleTrack.from = 0;
     singleTrack.to = 1;
     assert(midi(singleTrack, 90).empty());

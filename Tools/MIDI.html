@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chord Extractor · Comprobar MIDI</title>
+<style>
+body{background:#10141d;color:#eef3ff;font:17px/1.6 system-ui;margin:10vh auto;max-width:620px;padding:24px}
+h1{line-height:1.15}small,a{color:#71e6c1}input{display:block;width:100%;margin:1rem 0}
+input::file-selector-button,a{background:#71e6c1;color:#10221f;padding:12px 18px;font-weight:bold;border:0;border-radius:6px;cursor:pointer;text-decoration:none}
+</style>
+<small>CHORD EXTRACTOR</small>
+<h1>Comprobar y convertir MIDI</h1>
+<p>Selecciona un archivo .mid exportado por Chord Extractor. El análisis se ejecuta en este navegador. La copia de una sola pista conserva los canales, el tempo y las notas.</p>
+<input type="file" id="file" accept=".mid,.midi">
+<p role="status" id="result"></p>
+<a id="save" hidden>Descargar MIDI tipo 0</a>
+<script>
+function convert(bytes) {
+  let pos = 0, limit = bytes.length, notes = 0;
+  const events = [];
+  function check(condition) {
+    if (!condition) throw Error("Formato inesperado. Usa un .mid original de Chord Extractor.");
+  }
+  function read(count) {
+    check(pos + count <= limit);
+    let value = 0;
+    while (count--) value = value * 256 + bytes[pos++];
+    return value;
+  }
+  function variable() {
+    let value = 0;
+    for (let i = 0; i < 4; i++) {
+      const b = read(1);
+      value = value * 128 + (b & 127);
+      if (b < 128) return value;
+    }
+    throw Error("El archivo contiene un tiempo MIDI inválido.");
+  }
+  check(read(4) === 0x4d546864 && read(4) === 6);
+  const format = read(2), tracks = read(2), division = read(2);
+  check(format <= 1 && tracks >= 1 && tracks <= 3 && division === 480);
+  for (let i = 0; i < tracks; i++) {
+    check(read(4) === 0x4d54726b);
+    const length = read(4);
+    limit = pos + length;
+    check(limit <= bytes.length);
+    let tick = 0, ended = false;
+    while (pos < limit) {
+      tick += variable();
+      const start = pos, status = read(1);
+      if (status === 255) {
+        const type = read(1), size = variable();
+        if (type === 47) {
+          check(size === 0 && pos === limit);
+          ended = true;
+          break;
+        }
+        check((type === 81 && size === 3) || (type === 88 && size === 4));
+        read(size);
+      } else {
+        check(status >= 128 && status < 160);
+        const pitch = read(1), velocity = read(1);
+        check(pitch < 128 && velocity < 128);
+        if (status >= 144 && velocity) notes++;
+      }
+      events.push({tick, data: bytes.slice(start, pos)});
+    }
+    check(ended);
+    limit = bytes.length;
+  }
+  check(pos === bytes.length);
+  if (!notes) throw Error("El MIDI contiene 0 notas. Vuelve a analizar y comprueba el piano roll, Export full song y Grid Off.");
+  events.sort((a,b) => a.tick - b.tick);
+  const track = [];
+  let previous = 0;
+  for (const event of events) {
+    let delta = event.tick - previous;
+    const encoded = [delta & 127];
+    while ((delta >>>= 7)) encoded.unshift((delta & 127) | 128);
+    track.push(...encoded, ...event.data);
+    previous = event.tick;
+  }
+  track.push(0,255,47,0);
+  const output = new Uint8Array(22 + track.length);
+  output.set([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107]);
+  new DataView(output.buffer).setUint32(18, track.length);
+  output.set(track,22);
+  return {output, notes, tracks};
+}
+const file = document.getElementById("file");
+const result = document.getElementById("result");
+const save = document.getElementById("save");
+file.onchange = async () => {
+  save.hidden = true;
+  if (save.href) URL.revokeObjectURL(save.href);
+  const source = file.files[0];
+  if (!source) return;
+  file.disabled = true;
+  try {
+    if (source.size > 4000000) throw Error("El archivo supera el límite de 4 MB.");
+    const data = convert(new Uint8Array(await source.arrayBuffer()));
+    result.textContent = data.notes + " notas en " + data.tracks + " pista(s). Importa la copia desde el piano roll del instrumento con File → Import MIDI file.";
+    save.href = URL.createObjectURL(new Blob([data.output], {type:"audio/midi"}));
+    save.download = source.name.replace(/\.midi?$/i,"") + "-FL.mid";
+    save.hidden = false;
+  } catch (error) {
+    result.textContent = error.message;
+  } finally { file.disabled = false; }
+};
+</script></html>

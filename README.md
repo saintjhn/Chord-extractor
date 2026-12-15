@@ -8,6 +8,10 @@ Esta rama añade recepción de archivos físicos mediante OLE (CF_HDROP) y manti
 
 Con Bass track desactivado se escribe MIDI tipo 0, con tempo y notas en una sola pista. Con el bajo activado se usa tipo 1. Si no quedan notas después de aplicar el rango y la cuantización, se cancela la exportación. Prueba Export full song y Grid Off. Para importar en FL Studio abre el piano roll del instrumento de destino y usa File → Import MIDI file.
 
+### Recuperar exportaciones anteriores
+
+Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
+
 ## Descargas anteriores · v0.1.1
 
 | Archivo | Uso |
