@@ -18,7 +18,7 @@ inline std::string serialize(const Project &p, const std::filesystem::path &path
             s << " " << n;
         s << "\n";
     }
-    s << "Seconds " << p.lockSeconds << "\n";
+    s << "Seconds " << p.lockSeconds << " " << p.neural << "\n";
     return s.str();
 }
 inline bool restore(std::string text, Project &p, std::filesystem::path &path, bool &high, int &volume) {
@@ -55,5 +55,9 @@ inline bool restore(std::string text, Project &p, std::filesystem::path &path, b
     std::string option;
     if (s >> option && option == "Seconds" && !(s >> p.lockSeconds))
         return false;
+    p.neural = false;
+    if (option == "Seconds" && s >> p.neural && p.neural)
+        for (auto &c : p.chords)
+            if (c.custom.empty()) return false;
     return true;
 }

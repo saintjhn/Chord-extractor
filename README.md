@@ -2,7 +2,17 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## Versión de evaluación · v0.1.4
+## Versión experimental 0.2.0 · bloque 2
+
+1. Cierra FL Studio y descomprime el ZIP completo. Ejecuta **ChordExtractor-Setup-x64.exe** o instala manualmente la carpeta VST3 completa. Guarda una copia de tus proyectos antes de probar esta versión.
+2. Ejecuta **InstallModel.exe** como el usuario que abre FL Studio. Con tu confirmación, la utilidad obtiene el modelo de Basic Pitch 0.4.0 del repositorio oficial de Spotify. También admite [nmp.onnx](https://raw.githubusercontent.com/spotify/basic-pitch/v0.4.0/basic_pitch/saved_models/icassp_2022/nmp.onnx) junto al ejecutable para instalar sin conexión. Comprueba SHA-256 antes de guardarlo en `%LOCALAPPDATA%\ChordExtractor\nmp.onnx`. Para retirar el modelo, elimina ese archivo. Los ejecutables de prueba no tienen firma digital.
+3. Abre una instancia nueva. Carga audio y pulsa el selector hasta ver **AI Notes** (Fast Mode → High Accuracy → AI Notes). Pulsa **Analyze**. El botón cambia a **Cancel** durante el trabajo. Cancelar mantiene el resultado anterior. El análisis local no descarga nada.
+4. Comprueba el mensaje **AI notes ready**, escucha **Play MIDI** y exporta con **Export MIDI**. Empieza con **Grid Off** y el tempo FL. AI Notes muestra grupos de notas activas, conserva las alturas detectadas en Oct 4 y exporta una pista polifónica. Los bloques consecutivos mantienen las notas comunes. Los porcentajes de AI son activaciones aproximadas al inicio del bloque.
+5. Si aparece **DSP fallback**, revisa el modelo, las DLL junto al binario del plugin y el [runtime de Visual C++ x64](https://aka.ms/vs/17/release/vc_redist.x64.exe). El resultado de respaldo usa el detector clásico. Silencio o falta de notas no provocan un cambio automático al DSP.
+
+**Alcance**. En AI Notes no se asignan nombres de acorde ni se separan instrumentos. Las inversiones, la simplificación y la pista de bajo siguen en los dos modos DSP. Las notas pueden editarse haciendo clic por bloque. Los ataques repetidos sin caída de activación pueden quedar unidos y los transitorios muy cortos pueden omitirse. La fusión con la armonía queda para otro bloque.
+
+## Modos de acordes DSP
 
 Para comparar con la canción en FL Studio, importa el archivo completo desde el Explorador de Windows con Load Audio. Comprueba **Audio** (duración cargada), pulsa **Analyze** y revisa **Chords** (tiempo cubierto por acordes). **Full song** indica exportación completa. Reanalizar borra las correcciones manuales y restablece el rango completo. Guarda antes una copia del proyecto.
 
@@ -16,12 +26,12 @@ Con Bass track desactivado se escribe MIDI tipo 0, con tempo y notas en una sola
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.1.4
+## Descargas · v0.2.0
 
 | Archivo | Uso |
 | --- | --- |
-| [Instalador para Windows x64](downloads/ChordExtractor-Setup-x64.exe) | Instalación automática con permisos de administrador |
-| [VST3 en ZIP](downloads/ChordExtractor-Windows-x64.zip) | Instalación manual |
+| [Instalador para Windows x64](downloads/ChordExtractor-Setup-x64.exe) | Instala el plugin. El modelo se prepara aparte con InstallModel.exe |
+| [VST3 en ZIP](downloads/ChordExtractor-Windows-x64.zip) | Paquete recomendado con ambos instaladores y alternativa manual |
 | [Sumas SHA-256](downloads/SHA256.txt) | Verificación de las descargas |
 
 En GitHub, abre el archivo y pulsa **Download raw file**. Para obtener el proyecto completo, selecciona **Code → Download ZIP**. Los dos paquetes de Windows están en la carpeta `downloads`.
@@ -66,12 +76,14 @@ Abre Chord Extractor en el Channel Rack e importa el archivo directamente en el 
 
 Instala Visual Studio 2022 con Desarrollo para el escritorio con C++, Windows SDK y CMake 3.20 o posterior. Ejecuta en la carpeta del proyecto desde PowerShell.
 
-    cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+Descarga [ONNX Runtime CPU 1.22.1 x64](https://github.com/microsoft/onnxruntime/releases/download/v1.22.1/onnxruntime-win-x64-1.22.1.zip) y apunta CE_ORT_DIR a su carpeta lib. SHA-256 del archivo ZIP `855276cd4be3cda14fe636c69eb038d75bf5bcd552bda1193a5d79c51f436dfe`. Sin esa opción se compila el adaptador pero el empaquetado requiere añadir ambas DLL manualmente.
+
+    cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCE_ORT_DIR="C:/onnxruntime-win-x64-1.22.1/lib"
     cmake --build build --config Release
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. Las dependencias del plugin vienen en vendor. El binario de la versión 0.1.4 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.2.0 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 
@@ -79,9 +91,11 @@ AudioFileLoader usa dr_wav y dr_mp3. Conserva dos canales float en RAM, duplica 
 
 AudioAnalysisEngine reduce la frecuencia por promedio de grupos y analiza la suma mono mediante ventana Hann, FFT con relleno de ceros e interpolación de picos. Fast usa 2048 muestras y saltos de 160 ms. High usa 4096 y 80 ms, atenúa parciales y reduce notas casi permanentes. ChordDetectionEngine combina perfiles de doce clases, bajo grave, suavizado y 20 plantillas por fundamental. Rechaza evidencia débil y consolida eventos breves. BeatDetectionEngine correlaciona aumentos de energía cada 10 ms entre 60 y 200 BPM y compara acentos ternarios y cuaternarios. KeyDetectionEngine compara perfiles mayores y menores. MidiGenerationEngine genera SMF tipo 0 o 1 de 480 PPQ con pista de tempo, compás opcional y canales separados. ChordEditor y ProjectStateManager gestionan cambios y serialización CE1.
 
-Los bajos alternativos, fundamentales ausentes, inversiones ambiguas, acordes con omisiones, afinaciones desplazadas y modulaciones pueden confundir al detector. La suma mono puede cancelar señales en contrafase. Una nota melódica persistente puede interpretarse como extensión y el filtro de High puede retirar un pedal legítimo. El detector de acentos puede doblar o dividir el tempo. No se han implementado CQT, HPSS, separación de instrumentos ni identificación de escalas modales. ONNX Runtime permitiría inferencia local, pero no se ha validado un modelo redistribuible con las 20 clases, inversiones y una mejora medida. Esta versión usa DSP sin pesos de IA.
+Los bajos alternativos, fundamentales ausentes, inversiones ambiguas, acordes con omisiones, afinaciones desplazadas y modulaciones pueden confundir al detector. La suma mono puede cancelar señales en contrafase. Una nota melódica persistente puede interpretarse como extensión y el filtro de High puede retirar un pedal legítimo. El detector de acentos puede doblar o dividir el tempo. No se han implementado CQT, HPSS, separación de instrumentos ni identificación de escalas modales. El modo AI Notes usa ONNX Runtime CPU. La versión descargable excluye los pesos.
 
 ## Dependencias y licencias
+
+- ONNX Runtime de Microsoft, MIT. Se incluyen licencia y avisos de terceros. Basic Pitch de Spotify AB, proyecto Apache-2.0, licencia y NOTICE en Licenses. El usuario obtiene los pesos por separado. [Procedencia y alcance](PLAN-NEURAL.md).
 
 - SDK VST3 de Steinberg, módulos base, pluginterfaces y public.sdk bajo MIT. Se incluyen sus avisos. Repositorios de origen en https://github.com/steinbergmedia/vst3sdk
 - dr_mp3 y dr_wav de David Reid, opción MIT No Attribution. https://github.com/mackron/dr_libs

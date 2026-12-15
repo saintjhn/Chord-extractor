@@ -79,7 +79,7 @@ inline Frame spectrum(const Audio &a, double time, bool high) {
     }
     return f;
 }
-inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cancel) {
+inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cancel, std::atomic<int> *progress = nullptr) {
     Project p;
     p.length = a.length();
     detectBeat(a, p);
@@ -89,6 +89,7 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
     for (double t = hop / 2; t < p.length + hop / 2; t += hop) {
         if (cancel)
             return {};
+        if (progress) *progress = int(80*t/p.length);
         auto f = spectrum(a, t, high);
         for (int i = 0; i < 12; i++)
             total[i] += f.chroma[i];
@@ -113,6 +114,8 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
     }
     p.key = detectKey(total);
     for (int j = 0; j < int(frames.size()); j++) {
+        if (cancel) return {};
+        if (progress) *progress = 80 + 19*j/int(frames.size());
         Profile smooth{}, votes{};
         int span = high ? 2 : 1;
         for (int k = std::max(0, j - span); k <= std::min(int(frames.size()) - 1, j + span); k++) {

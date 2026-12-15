@@ -112,13 +112,17 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         g.text(18, 15, 155, 34, "CHORD EXTRACTOR", mint, false);
         button(176, 15, 105, "Load Audio", [this] { file(false); });
         button(
-            288, 15, 90, "Analyze",
+            288, 15, 90, s.busy ? "Cancel" : "Analyze",
             [this] {
                 if (s.audio)
                     s.launch(s.path, true);
             },
             true);
-        button(385, 15, 132, s.high ? "High Accuracy" : "Fast Mode", [this] { s.high = !s.high; });
+        button(385, 15, 132, s.useAI ? "AI Notes" : s.high ? "High Accuracy" : "Fast Mode", [this] {
+            if (s.useAI) s.useAI = s.high = false;
+            else if (s.high) s.useAI = true;
+            else s.high = true;
+        }, s.useAI);
         g.text(524, 15, 110, 34, p.bpm ? std::to_string(int(round(p.bpm))) + " BPM" : "BPM ?", muted);
         g.text(634, 15, 96, 34,
                p.key < 0 ? "Key ?"
@@ -126,6 +130,10 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         button(width - 252, 15, 108, "Drag MIDI", [this] { drag(); });
         button(width - 137, 15, 117, "Export MIDI", [this] { file(true); }, true);
         draw(g, p, s.audio.get());
+        if (s.busy) {
+            g.box(54, 203, width-74, 6, panel);
+            g.box(54, 203, (width-74)*s.progress.load()/100, 6, mint);
+        }
         if (!s.audio)
             g.text(54, 95, width - 74, 100, s.status, muted);
         static const std::vector<Block> empty;
@@ -155,10 +163,14 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         row(7, "Oct " + std::to_string(p.octave), [&p] { p.octave = p.octave == 7 ? 1 : p.octave + 1; });
         row(8, "Vel " + std::to_string(p.velocity),
             [&p] { p.velocity = p.velocity >= 127 ? 1 : std::min(127, p.velocity + 5); });
+        if (p.neural) {
+            for (int i = 9; i <= 12; ++i) row(i, i == 9 ? "AI Notes" : "-", [] {});
+        } else {
         row(9, p.simple ? "Triads" : "Extended", [&p] { p.simple = !p.simple; });
         row(10, "Voice lead", [&p] { p.lead = !p.lead; }, p.lead);
         row(11, "Inversions", [&p] { p.invert = !p.invert; }, p.invert);
         row(12, "Bass track", [&p] { p.bass = !p.bass; }, p.bass);
+        }
         row(
             13, p.sync ? "Host " + std::to_string(int(s.host.load())) :
                 p.lockSeconds ? (s.host > 0 ? "FL " + std::to_string(int(round(s.host.load()))) : "FL (no BPM)") : "Original",
@@ -185,10 +197,10 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
             for (const auto &block : playback->blocks)
                 if (!block.notes.empty()) covered += block.end - block.start;
         g.text(20, height - 57, width - 230, 30,
-               (p.length > 0 ? "Audio " + seconds(p.length) + "   |   Chords " + seconds(covered)
+               (p.length > 0 ? "Audio " + seconds(p.length) + (p.neural ? "   |   Notes " : "   |   Chords ") + seconds(covered)
                    + (p.to > 0 ? "   |   Range " + seconds(p.from) + " - " + seconds(p.to)
                                : "   |   Full song") + "   |   " : "") +
-               s.status + "   |   Right-click chords to edit",
+               s.status + (s.busy ? " " + std::to_string(s.progress.load()) + "%" : p.neural ? "   |   Click notes to edit" : "   |   Right-click chords to edit"),
                muted, false);
     }
     int moving = -1, edge = 0;
@@ -197,15 +209,15 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
         auto &p = s.p;
         HMENU menu = CreatePopupMenu();
         auto item = [&](int code, const char *name) { AppendMenuA(menu, MF_STRING, code, name); };
-        item(1, "Add C in gap");
+        if (!p.neural) item(1, "Add C in gap");
         item(2, "Split here");
         item(3, "Merge selection");
         item(4, "Delete selection");
-        item(5, "No chord");
+        if (!p.neural) item(5, "No chord");
         item(6, "Export selection");
         item(7, "Export full song");
-        item(8, "Reset manual notes");
-        for (int j = 0; j < 3; j++) {
+        if (!p.neural) item(8, "Reset manual notes");
+        for (int j = 0; !p.neural && j < 3; j++) {
             HMENU sub = CreatePopupMenu();
             for (int k = 0; k < (j == 1 ? int(types.size()) : 12); k++)
                 AppendMenuA(sub, MF_STRING, 100 * (j + 1) + k,
@@ -397,7 +409,10 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
             }
             if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) {
                 std::lock_guard guard(s.lock);
-                if (!s.busy && view->seen == s.revision)
+                if (s.busy && msg == WM_LBUTTONDOWN && GET_X_LPARAM(lp) >= 288 &&
+                    GET_X_LPARAM(lp) < 378 && GET_Y_LPARAM(lp) >= 15 && GET_Y_LPARAM(lp) < 49)
+                    s.cancel = true;
+                else if (!s.busy && view->seen == s.revision)
                     view->mouse(GET_X_LPARAM(lp), GET_Y_LPARAM(lp), msg == WM_RBUTTONDOWN);
                 InvalidateRect(h, nullptr, FALSE);
                 return 0;

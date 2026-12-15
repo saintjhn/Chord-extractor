@@ -32,7 +32,7 @@ struct PianoRollViewer : WaveformViewer {
             Color col = c.root < 0 ? muted : colour(c.type);
             g.box(px, 210, w - 1, 56, selected.count(i) ? col : panel);
             g.box(px, 210, w - 1, 3, col);
-            g.text(px, 215, w - 1, 25, c.label(), selected.count(i) ? bg : col);
+            g.text(px, 215, w - 1, 25, p.neural ? std::to_string(c.custom.size()) + " notes" : c.label(), selected.count(i) ? bg : col);
             g.text(px, 240, w - 1, 21, std::to_string(int(c.confidence * 100)) + "%",
                    selected.count(i) ? bg : muted);
         }

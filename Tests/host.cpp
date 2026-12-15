@@ -37,7 +37,7 @@ struct Memory final : IBStream {
         return kResultOk;
     }
 };
-void exercise(HWND child, IComponent *component, const char *file) {
+void exercise(HWND child, IComponent *component, const char *file, std::string mode) {
     wchar_t full[4096];
     wchar_t tmp[4096];
     MultiByteToWideChar(CP_UTF8, 0, file, -1, tmp, 4096);
@@ -51,7 +51,7 @@ void exercise(HWND child, IComponent *component, const char *file) {
     GlobalUnlock(h);
     SendMessageW(child, WM_DROPFILES, (WPARAM)h, 0);
     auto waitFor = [&](bool analysed) {
-        for (int tries = 0; tries < 300; tries++) {
+        for (int tries = 0; tries < 1500; tries++) {
             Sleep(20);
             Memory state;
             assert(component->getState(&state) == kResultOk);
@@ -62,6 +62,10 @@ void exercise(HWND child, IComponent *component, const char *file) {
             assert(
                 restore(std::string(state.data.begin() + 4, state.data.end()), p, path, high, volume));
             if (p.length > 0 && (!analysed || !p.chords.empty())) {
+                if (analysed) {
+                    assert(p.neural == (mode == "ai"));
+                    std::cout << (p.neural ? "AI " : "DSP ");
+                }
                 std::cout << p.length << " s, " << p.chords.size() << " blocks" << std::endl;
                 return;
             }
@@ -75,6 +79,10 @@ void exercise(HWND child, IComponent *component, const char *file) {
         SendMessageW(child, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y));
         SendMessageW(child, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
     };
+    if (!mode.empty()) {
+        click(430, 30);
+        click(430, 30);
+    }
     click(325, 30);
     waitFor(true);
     Memory state;
@@ -135,7 +143,7 @@ int main(int argc, char **argv) {
         assert(background != CLR_INVALID && button != CLR_INVALID && background != button);
         SendMessageW(child, WM_PAINT, 0, 0);
         if (argc > 1)
-            exercise(child, component, argv[1]);
+            exercise(child, component, argv[1], argc > 2 ? argv[2] : "");
         view->removed();
         DestroyWindow(parent);
         std::cout << "Attached editor" << std::endl;

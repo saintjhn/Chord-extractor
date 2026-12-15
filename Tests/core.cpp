@@ -158,6 +158,31 @@ int main() {
     restored = {};
     assert(restore(state.substr(0, state.find("Seconds")), restored, path, high, value));
     assert(!restored.lockSeconds);
+    Project ai;
+    ai.neural = true;
+    ai.length = 4;
+    ai.bass = true;
+    ai.chords = {{0, 1, 0, 0, -1, .8, {60}}, {1, 3, 0, 0, -1, .8, {60,64}},
+                 {3, 4, 0, 0, -1, .8, {60}}};
+    assert(saveMidi("voices.mid", ai, 120));
+    Project aiCopy;
+    assert(restore(serialize(ai, "sample.wav", true, 65),aiCopy,path,high,value));
+    assert(aiCopy.neural && midi(ai,120)==midi(aiCopy,120));
+    Session job;
+    job.audio = std::make_shared<Audio>(a);
+    job.p = ai;
+    {
+        std::lock_guard guard(job.lock);
+        job.useAI = true;
+        job.launch({}, true);
+        job.cancel = true;
+    }
+    job.worker.join();
+    assert(job.status=="Cancelled" && job.p.neural && job.p.chords.size()==3);
+    job.useAI = false;
+    job.launch({},true);
+    job.worker.join();
+    assert(!job.p.neural && !job.busy && job.progress == 100);
     Session s;
     s.audio = std::make_shared<Audio>(a);
     s.p = test;

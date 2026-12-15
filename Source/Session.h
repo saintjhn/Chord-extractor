@@ -2,6 +2,7 @@
 #include "AudioAnalysisEngine.h"
 #include "MidiGenerationEngine.h"
 #include "ProjectStateManager.h"
+#include "Neural.h"
 #include <mutex>
 #include <thread>
 struct Playback {
@@ -9,12 +10,15 @@ struct Playback {
     std::vector<Block> blocks;
     double length, scale;
     int velocity;
+    bool neural;
 };
 struct Session {
     std::recursive_mutex lock;
     Project p;
     std::filesystem::path path;
     std::shared_ptr<Audio> audio;
+    bool useAI = false;
+    std::atomic<int> progress{0};
     bool high = false, busy = false;
     std::string status = "Drop a WAV or MP3 here";
     std::atomic<int> volume{65}, mode{0};
@@ -32,7 +36,7 @@ struct Session {
     }
     void publish() {
         auto next = std::make_unique<Playback>(
-            Playback{audio, render(p), p.length, p.sync ? tempo(p) : 0, p.velocity});
+            Playback{audio, render(p), p.length, p.sync ? tempo(p) : 0, p.velocity, p.neural});
         snapshots.push_back(std::move(next));
         current.store(snapshots.back().get());
         if (!readers.load())
@@ -45,46 +49,68 @@ struct Session {
             worker.join();
         status = analyse ? "Analysing..." : "Loading...";
         auto source = audio;
-        bool accurate = high;
-        worker = std::thread([this, file, source, accurate, analyse, recover] {
-            try {
-                auto a = analyse ? source : loadAudio(file, cancel);
-                if (!a)
-                    throw std::runtime_error("Load audio first");
-                Project result;
-                if (analyse)
-                    result = dsp::analyse(*a, accurate, cancel);
-                std::lock_guard guard(lock);
-                if (!cancel) {
-                    if (!recover) {
-                        if (analyse) {
-                            p.from = p.to = 0;
-                            p.bpm = result.bpm;
-                            p.offset = result.offset;
-                            p.key = result.key;
-                            p.meter = result.meter;
-                            p.chords = std::move(result.chords);
-                        } else {
-                            p = {};
-                            path = file;
-                        }
-                        p.length = a->length();
-                    }
-                    audio = a;
-                    mode = 0;
-                    seek = 0;
-                    publish();
-                    revision++;
-                    status = analyse ? "Analysis complete" : recover ? "Restored" : "Ready to analyse";
-                }
-                busy = false;
-            } catch (...) {
-                std::lock_guard guard(lock);
-                busy = false;
-                status = recover ? "Source missing - MIDI available" : "Load or analysis failed";
-            }
-        });
+        cancel = false;
+        progress = 0;
+        bool accurate = high, ai = useAI;
         busy = true;
+        try {
+            worker = std::thread([this, file, source, accurate, ai, analyse, recover] {
+                try {
+                    auto a = analyse ? source : loadAudio(file, cancel);
+                    if (!a)
+                        throw std::runtime_error("Load audio first");
+                    Project result;
+                    std::string message = "Analysis complete";
+                    if (analyse && ai) {
+                        try {
+                            result = neural::analyse(*a, neural::installed(), cancel, progress);
+                            message = result.chords.empty() ? "AI: no notes detected" : "AI notes ready";
+                        } catch (const std::exception &e) {
+                            message = std::string("DSP fallback: ") + e.what();
+                            progress = 0;
+                        }
+                    }
+                    if (analyse && !result.neural && !cancel)
+                        result = dsp::analyse(*a, accurate, cancel, &progress);
+                    std::lock_guard guard(lock);
+                    if (!cancel) {
+                        if (!recover) {
+                            if (analyse) {
+                                p.neural = result.neural;
+                                p.from = p.to = 0;
+                                p.bpm = result.bpm;
+                                p.offset = result.offset;
+                                p.key = result.key;
+                                p.meter = result.meter;
+                                p.chords = std::move(result.chords);
+                            } else {
+                                p = {};
+                                path = file;
+                            }
+                            p.length = a->length();
+                        }
+                        audio = a;
+                        mode = 0;
+                        seek = 0;
+                        publish();
+                        revision++;
+                        progress = 100;
+                        status = analyse ? message : recover ? "Restored" : "Ready to analyse";
+                    } else
+                        status = "Cancelled";
+                    busy = false;
+                } catch (...) {
+                    std::lock_guard guard(lock);
+                    busy = false;
+                    status = cancel    ? "Cancelled"
+                             : recover ? "Source missing - MIDI available"
+                                       : "Load or analysis failed";
+                }
+            });
+        } catch (...) {
+            busy = false;
+            status = "Worker unavailable";
+        }
     }
     double cursor = 0;
     void process(float **output, int channels, int frames, double rate) {
@@ -110,14 +136,31 @@ struct Session {
                     if (it != s->blocks.end() && cursor >= it->start) {
                         double t = cursor - it->start;
                         auto tone = [&](int n) {
-                            return sin(2 * dsp::pi * 440 * exp2((n - 69) / 12.) * t / (step * rate));
+                            return sin(2 * dsp::pi * 440 * exp2((n - 69) / 12.) * (s->neural ? cursor : t) /
+                                       (step * rate));
                         };
-                        for (int n : it->notes)
-                            left += tone(n);
-                        if (it->low >= 0)
-                            left += tone(it->low);
-                        right = left *= std::min({1., t * 100, (it->end - cursor) * 40}) * s->velocity /
-                                        127. / (it->notes.size() + 1);
+                        if (s->neural) {
+                            // A change in one voice must not restart sustained neighbours.
+                            for (int n : it->notes) {
+                                auto contains = [n](const Block &b) {
+                                    return std::binary_search(b.notes.begin(), b.notes.end(), n);
+                                };
+                                bool held = it != s->blocks.begin() && (it - 1)->end == it->start &&
+                                            contains(*(it - 1));
+                                bool continues = it + 1 != s->blocks.end() && (it + 1)->start == it->end &&
+                                                 contains(*(it + 1));
+                                left += tone(n) * std::min({1., held ? 1. : t * 250,
+                                                            continues ? 1. : (it->end - cursor) * 250});
+                            }
+                            right = left *= s->velocity / 127. / std::max<size_t>(5, it->notes.size());
+                        } else {
+                            for (int n : it->notes)
+                                left += tone(n);
+                            if (it->low >= 0)
+                                left += tone(it->low);
+                            right = left *= std::min({1., t * 100, (it->end - cursor) * 40}) * s->velocity /
+                                            127. / (it->notes.size() + 1);
+                        }
                     }
                 }
                 cursor += step;

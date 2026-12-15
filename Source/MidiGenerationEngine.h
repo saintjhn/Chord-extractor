@@ -17,6 +17,14 @@ inline std::vector<Block> render(const Project &p) {
         double start = std::max(0., snap(c.start)), end = std::min(p.length, snap(c.end));
         if (end <= start)
             continue;
+        if (p.neural) {
+            Notes notes = c.custom;
+            for (auto &n : notes) n = std::clamp(n + p.transpose + 12*(p.octave-4), 0, 127);
+            std::sort(notes.begin(), notes.end());
+            notes.erase(std::unique(notes.begin(), notes.end()), notes.end());
+            blocks.push_back({start, end, std::move(notes), -1});
+            continue;
+        }
         if (c.root < 0) {
             if (p.bass && c.bass >= 0)
                 blocks.push_back({start, end, {}, std::clamp((p.octave - 1) * 12 + c.bass + p.transpose, 0, 127)});
@@ -85,7 +93,8 @@ inline void delta(Bytes &b, unsigned t) {
         b.push_back(bytes[--n]);
 }
 inline Bytes midi(const Project &p, double host) {
-    Bytes out = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, (unsigned char)(p.bass ? 1 : 0), 0, (unsigned char)(p.bass ? 3 : 1), 1, 224};
+    const bool bassTrack = p.bass && !p.neural;
+    Bytes out = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, (unsigned char)(bassTrack ? 1 : 0), 0, (unsigned char)(bassTrack ? 3 : 1), 1, 224};
     const bool seconds = !p.sync && p.lockSeconds && host > 0;
     const double tickTempo = seconds ? host : tempo(p);
     auto tick = [&](double s) { return unsigned(std::max(0., round((s - p.from) * tickTempo * 8))); };
@@ -101,12 +110,42 @@ inline Bytes midi(const Project &p, double host) {
     put(meta, unsigned(round(60000000 / ((p.sync || seconds) && host > 0 ? host : tempo(p)))), 3);
     if (p.meter)
         meta.insert(meta.end(), {0, 255, 88, 4, (unsigned char)p.meter, 2, 24, 8});
-    if (p.bass) track(meta, 0);
+    if (bassTrack) track(meta, 0);
     bool hasNotes = false;
     auto blocks = render(p);
-    for (int channel = 0; channel <= (p.bass ? 1 : 0); channel++) {
-        Bytes events = p.bass ? Bytes{} : meta;
+    for (int channel = 0; channel <= (bassTrack ? 1 : 0); channel++) {
+        Bytes events = bassTrack ? Bytes{} : meta;
         unsigned last = 0;
+        // Preserve sustained pitches across changes in other voices.
+        if (p.neural) {
+            Notes held;
+            unsigned previousEnd = 0;
+            auto change = [&](unsigned now, const Notes &next) {
+                for (int pass = 0; pass < 2; ++pass) {
+                    const auto &other = pass ? held : next;
+                    for (int n : (pass ? next : held)) {
+                        if (std::binary_search(other.begin(), other.end(), n)) continue;
+                        delta(events, now - last);
+                        last = now;
+                        events.push_back(pass ? 144 : 128);
+                        events.push_back(n);
+                        events.push_back(pass ? p.velocity : 0);
+                        hasNotes = true;
+                    }
+                }
+                held = next;
+            };
+            for (auto &b : blocks) {
+                double start = std::max(b.start, p.from), end = std::min(b.end, p.to > 0 ? p.to : p.length);
+                if (end <= start || tick(end) <= tick(start)) continue;
+                if (tick(start) > previousEnd) change(previousEnd, {});
+                change(tick(start), b.notes);
+                previousEnd = tick(end);
+            }
+            change(previousEnd, {});
+            track(events, last);
+            continue;
+        }
         for (auto &b : blocks) {
             double start = std::max(b.start, p.from), end = std::min(b.end, p.to > 0 ? p.to : p.length);
             if (end <= start)

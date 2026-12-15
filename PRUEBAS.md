@@ -1,3 +1,15 @@
+# Chord Extractor 0.2.0 · bloque 2
+
+Pruebas de CPU con ONNX Runtime 1.22.1 y Basic Pitch 0.4.0. El modelo se procesa a 22 050 Hz mono con remuestreo sinc, ventanas de 43 844 muestras y avance de 32 768. Se conservan 128 de las 172 posiciones de cada ventana. Se requieren tres posiciones para cambiar el estado de una nota, con umbrales de 0,30 para entrar y 0,20 para salir. Se compensa el retardo de confirmación de dos posiciones. La cancelación es cooperativa entre inferencias.
+
+- C++ frente a Python. Primera ventana de La4, 15 136 valores. Diferencia máxima 8,94 × 10⁻⁸, sin cambios al aplicar 0,30. Windows x64 bajo Wine y Linux.
+- La4 de 4,005 s cruza tres ventanas. Mido contó una entrada de nota. Un segundo ensayo con Do4 sostenido y Mi4 intermedio emitió una entrada de cada nota.
+- MP3 de prueba de 189 s. Se procesaron 128 ventanas, 2682 bloques y 1656 entradas MIDI. Duración MIDI de 188,999811 s a 130 BPM. Estas cifras miden continuidad y duración, no exactitud musical.
+- El host de prueba en Wine abrió el VST3, analizó un WAV de 13,85 s, restauró el estado y reprodujo a 44,1, 48 y 96 kHz. AI generó 78 bloques. Sin el modelo obtuvo 13 bloques DSP. Los recuentos representan unidades diferentes.
+- Se probó la instalación local del modelo válido y el rechazo de un archivo incorrecto. Se verificó el contenido de la URL oficial por separado. Falta probar la descarga interactiva y el instalador en Windows real, así como FL Studio en Windows 10 y 11.
+
+Para reproducir el ensayo de inferencia, ejecuta `neural_test RUTA_DLL RUTA_NMP [AUDIO]` desde una carpeta de pruebas. En Linux usa libonnxruntime.so.1.22.1. Ejecuta después `python Tests/compare_ort.py RUTA_NMP CARPETA_DE_PRUEBAS` desde la raíz con las dependencias de PLAN-NEURAL.md. Para comprobar el editor en Windows usa `host.exe audio.wav ai` junto al VST3 y sus DLL con el modelo instalado. Prueba `host.exe audio.wav fallback` sin modelo.
+
 # Chord Extractor 0.1.4 · duración y sincronización
 
 Se procesó un fragmento de 13,85 s extraído de una grabación de pantalla a 24 kHz. La duración acumulada con acorde pasó de 11,45 a 12,09 s en Fast y de 7,61 a 11,21 s en High Accuracy. El bajo generado cubrió 13,85 s en ambos modos. Estas cifras miden cobertura. La exactitud de cada acorde y la duración del archivo fuente siguen sin referencia independiente.

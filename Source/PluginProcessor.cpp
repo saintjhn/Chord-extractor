@@ -63,6 +63,7 @@ class PluginProcessor final : public SingleComponentEffect {
         session.path = path;
         session.p = std::move(p);
         session.high = high;
+        session.useAI = session.p.neural;
         session.volume = vol;
         session.publish();
         session.revision++;
@@ -73,5 +74,5 @@ class PluginProcessor final : public SingleComponentEffect {
 };
 BEGIN_FACTORY_DEF("Chord Extractor", "", "")
 DEF_CLASS2(INLINE_UID_FROM_FUID(uid), PClassInfo::kManyInstances, kVstAudioEffectClass,
-           "Chord Extractor", 0, "Instrument|Synth", "0.1.4", kVstVersionString, PluginProcessor::make)
+           "Chord Extractor", 0, "Instrument|Synth", "0.2.0", kVstVersionString, PluginProcessor::make)
 END_FACTORY
