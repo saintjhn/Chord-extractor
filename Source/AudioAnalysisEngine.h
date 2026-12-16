@@ -164,7 +164,7 @@ inline std::vector<LeadNote> lowerVoice(const Project &notes, const std::vector<
     // attacks inside existing rests, never overwrite a transcribed note.
     std::vector<LeadNote> result;
     size_t j = 0;
-    for (const auto &next : line) {
+    auto recoverBefore = [&](const LeadNote &next) {
         const double left = result.empty() ? 0 : result.back().end;
         while (j < frames.size() && j*hop < left) ++j;
         while (j < frames.size() && (j+.5)*hop < next.start) {
@@ -184,8 +184,12 @@ inline std::vector<LeadNote> lowerVoice(const Project &notes, const std::vector<
                     support += std::min(b,it->end)-std::max(a,it->start);
             if (support >= .065) result.push_back({a,b,pitch});
         }
+    };
+    for (const auto &next : line) {
+        recoverBefore(next);
         result.push_back(next);
     }
+    recoverBefore({notes.length, notes.length, -1});
     return result;
 }
 // Estimate a single offset in semitones from a bounded sample of the recording.

@@ -5,6 +5,16 @@
 #include <cassert>
 
 inline void testIntervals() {
+    Project tail;
+    tail.length = .31;
+    tail.chords = {{.16,.31,-1,0,-1,1,{54}}};
+    std::vector<dsp::Frame> lastFrames(4);
+    lastFrames[2].subMidi = lastFrames[3].subMidi = 42;
+    const auto recovered = dsp::lowerVoice(tail,lastFrames,.08);
+    assert(recovered.size() == 1 && recovered.front().pitch == 42);
+    assert(recovered.front().start == .16 && recovered.front().end == tail.length);
+    tail.chords.front().custom = {55};
+    assert(dsp::lowerVoice(tail,lastFrames,.08).empty());
     Audio separated;
     separated.rate = 16000;
     for (int i = 0; i < 32000; ++i) {
