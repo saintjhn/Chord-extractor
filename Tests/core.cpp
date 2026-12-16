@@ -12,6 +12,28 @@
 int main() {
     testIntervals();
     testTiming();
+    {
+        Project notes;
+        notes.neural = true;
+        notes.length = 2;
+        notes.chords = {{0,1,-1,0,-1,1,{60,64}}, {1,2,-1,0,-1,1,{67,71}}};
+        ChordEditor editor;
+        editor.selected = {0,1};
+        editor.merge(notes);
+        const auto blocks = render(notes);
+        assert(!blocks.empty() && blocks.front().start == 0 && blocks.back().end == 2);
+        std::set<int> pitches;
+        for (const auto &block : blocks)
+            pitches.insert(block.notes.begin(), block.notes.end());
+        assert(pitches == std::set<int>({60,64,67,71}));
+        assert(blocks.size() == 1 && blocks.front().notes == Notes({60,64,67,71}));
+        notes.length = 3;
+        notes.chords.push_back({2,3,-1,0,-1,1,{55,60}});
+        editor.selected = {0,1};
+        editor.merge(notes);
+        assert(notes.chords.size() == 1 && notes.chords.front().end == 3);
+        assert(notes.chords.front().custom == Notes({55,60,64,67,71}));
+    }
     Audio a;
     a.rate = 8000;
     a.stereo.resize(160000);

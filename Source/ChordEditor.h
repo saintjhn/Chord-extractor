@@ -61,6 +61,12 @@ struct ChordEditor {
         if (j - i + 1 != int(selected.size()))
             return;
         auto &v = p.chords;
+        if (p.neural) {
+            std::set<int> pitches;
+            for (int index : selected)
+                pitches.insert(v[index].custom.begin(), v[index].custom.end());
+            v[i].custom.assign(pitches.begin(), pitches.end());
+        }
         v[i].end = v[j].end;
         v.erase(v.begin() + i + 1, v.begin() + j + 1);
         selected = {i};
