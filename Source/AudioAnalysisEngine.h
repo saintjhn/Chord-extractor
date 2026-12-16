@@ -245,6 +245,12 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
         }
     }
     p.key = detectKey(total);
+    auto silentInterval = [&](const ChordBlock &c) {
+        const auto begin = size_t(std::llround(c.start * a.rate)) * 2;
+        const auto end = std::min(a.stereo.size(), size_t(std::llround(c.end * a.rate)) * 2);
+        return begin < end && std::none_of(a.stereo.begin()+begin, a.stereo.begin()+end,
+                                           [](float x){ return std::abs(x) > .00001f; });
+    };
     for (int j = 0; j < int(frames.size()); j++) {
         if (cancel) return {};
         if (progress) *progress = notes ? 95 + 4*j/int(frames.size()) : 80 + 19*j/int(frames.size());
@@ -300,14 +306,9 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
         if (c.end <= c.start)
             break;
         // FFT context spans neighbouring hops. Never sound through a silent hop.
-        if (notes) {
-            auto begin = size_t(std::llround(c.start * a.rate)) * 2;
-            auto end = std::min(a.stereo.size(), size_t(std::llround(c.end * a.rate)) * 2);
-            if (begin < end && std::none_of(a.stereo.begin()+begin, a.stereo.begin()+end,
-                                            [](float x){ return std::abs(x) > .00001f; })) {
-                c.root = c.bass = -1;
-                c.confidence = 0;
-            }
+        if (silentInterval(c)) {
+            c.root = c.bass = -1;
+            c.confidence = 0;
         }
         if (!p.chords.empty() && p.chords.back().label() == c.label())
             p.chords.back().end = c.end;
@@ -316,7 +317,7 @@ inline Project analyse(const Audio &a, bool high, const std::atomic<bool> &cance
     }
     for (size_t i = 1; i + 1 < p.chords.size();) {
         auto &c = p.chords[i];
-        if (c.end - c.start < (notes ? .15 : .205) && !(notes && c.root < 0 && c.bass < 0)) {
+        if (c.end - c.start < (notes ? .15 : .205) && !(c.root < 0 && c.bass < 0 && (notes || silentInterval(c)))) {
             p.chords[i - 1].end = c.end;
             p.chords.erase(p.chords.begin() + i);
             if (p.chords[i - 1].label() == p.chords[i].label()) {

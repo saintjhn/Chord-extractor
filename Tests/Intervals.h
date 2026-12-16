@@ -5,6 +5,25 @@
 #include <cassert>
 
 inline void testIntervals() {
+    Audio separated;
+    separated.rate = 16000;
+    for (int i = 0; i < 32000; ++i) {
+        float sample = 0;
+        if (i < 12800 || i >= 15360)
+            for (double hz : {261.63, 329.63, 392.})
+                sample += float(.15 * std::sin(2 * dsp::pi * hz * i / separated.rate));
+        separated.stereo.insert(separated.stereo.end(), {sample, sample});
+    }
+    const std::atomic<bool> running{false};
+    for (bool high : {false, true}) {
+        auto song = dsp::analyse(separated, high, running);
+        auto blocks = render(song);
+        assert(song.length == 2 && blocks.size() == 2);
+        assert(blocks.front().start == 0 && blocks.back().end == song.length);
+        assert(std::abs(blocks.front().end - .8) < 1e-8);
+        assert(std::abs(blocks.back().start - .96) < 1e-8);
+        assert(blocks.front().notes == Notes({60,64,67}) && blocks.back().notes == blocks.front().notes);
+    }
     Audio tuningAudio;
     tuningAudio.rate = 16000;
     tuningAudio.stereo.resize(2*tuningAudio.rate);
