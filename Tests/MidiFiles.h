@@ -1,5 +1,5 @@
 #pragma once
-#include "MidiGenerationEngine.h"
+#include "MidiDrag.h"
 #include <cassert>
 #include <chrono>
 #ifndef _WIN32
@@ -37,6 +37,28 @@ inline void testMidiFiles() {
     assert(saveMidi(target, replacement));
     assert(readBack() == replacement);
     assert(!saveMidi(folder, replacement));
+    fs::path cancelled, accepted;
+    auto cancel = [&](const fs::path &path) {
+        cancelled = path;
+        assert(fs::exists(path));
+        return false;
+    };
+    assert(!dragMidi(folder, original, cancel));
+    assert(!fs::exists(cancelled));
+    assert(dragMidi(folder, original, [&](const fs::path &path) {
+        accepted = path;
+        return true;
+    }));
+    const auto now = fs::file_time_type::clock::now();
+    fs::last_write_time(target, now - std::chrono::hours(48));
+    fs::last_write_time(accepted, now - std::chrono::hours(23));
+    assert(!dragMidi(folder, replacement, cancel));
+    assert(fs::file_size(accepted) == original.size());
+    fs::last_write_time(accepted, now - std::chrono::hours(25));
+    assert(!dragMidi(folder, replacement, cancel));
+    assert(!fs::exists(accepted) && !fs::exists(cancelled));
+    assert(fs::remove(accepted.parent_path()));
+    assert(readBack() == replacement);
     assert(fs::remove(target));
     assert(fs::is_empty(folder));
     assert(fs::remove(folder));

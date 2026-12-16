@@ -1,3 +1,4 @@
+#include "MidiDrag.h"
 #pragma once
 #include "Session.h"
 #include "ChordEditor.h"
@@ -40,7 +41,7 @@ inline bool dragFile(const std::filesystem::path &path) {
         if (SUCCEEDED(item->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&data)))) {
             DWORD effect = 0;
             auto source = new DragSource;
-            ok = DoDragDrop(data, source, DROPEFFECT_COPY, &effect) == DRAGDROP_S_DROP;
+            ok = DoDragDrop(data, source, DROPEFFECT_COPY, &effect) == DRAGDROP_S_DROP && (effect & DROPEFFECT_COPY);
             source->Release();
             data->Release();
         }
@@ -100,9 +101,9 @@ class PluginEditor final : public Steinberg::CPluginView, public PianoRollViewer
     void drag() {
         const auto bytes = exportSnapshot();
         if (bytes.empty()) return;
-        auto path = std::filesystem::temp_directory_path() /
-                    (L"Chords-" + std::to_wstring(GetTickCount64()) + L".mid");
-        s.status = saveMidi(path, bytes) && dragFile(path) ? "MIDI dropped" : "Use Export MIDI";
+        std::error_code error;
+        auto folder = std::filesystem::temp_directory_path(error);
+        s.status = !error && dragMidi(folder, bytes, dragFile) ? "MIDI dropped" : "Use Export MIDI";
     }
     void paint(Canvas g) {
         paintedPosition=s.position;
