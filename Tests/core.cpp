@@ -9,7 +9,9 @@
 #include <iostream>
 #include "Intervals.h"
 #include "Timing.h"
+#include "MidiFiles.h"
 int main() {
+    testMidiFiles();
     testIntervals();
     testTiming();
     {

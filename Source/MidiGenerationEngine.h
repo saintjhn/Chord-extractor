@@ -1,6 +1,13 @@
 #pragma once
 #include "Model.h"
 #include <fstream>
+#include <chrono>
+#include <cstdio>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <sys/stat.h>
+#endif
 struct Block {
     double start, end;
     Notes notes;
@@ -252,10 +259,32 @@ inline Bytes midi(const Project &p, double host) {
 }
 inline bool saveMidi(const std::filesystem::path &path, const Bytes &bytes) {
     if (bytes.empty()) return false;
-    std::ofstream file(path, std::ios::binary);
-    file.write((const char *)bytes.data(), bytes.size());
-    file.close();
-    return bool(file);
+    namespace fs = std::filesystem;
+    const auto id = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto temp = path.parent_path() / ("ce-midi-" + std::to_string(id) + ".tmp");
+    std::error_code error;
+#ifdef _WIN32
+    int fd = _wopen(temp.c_str(), _O_CREAT | _O_EXCL | _O_BINARY | _O_WRONLY,
+                    _S_IREAD | _S_IWRITE);
+    if (fd < 0) return false;
+    auto *file = _fdopen(fd, "wb");
+    if (!file) {
+        _close(fd);
+        fs::remove(temp, error);
+        return false;
+    }
+#else
+    auto *file = std::fopen(temp.c_str(), "wbx");
+    if (!file) return false;
+#endif
+    const bool complete = std::fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size()
+                          && !std::ferror(file);
+    if (std::fclose(file) == 0 && complete) {
+        fs::rename(temp, path, error);
+        if (!error) return true;
+    }
+    fs::remove(temp, error);
+    return false;
 }
 inline bool saveMidi(const std::filesystem::path &path, const Project &p, double host) {
     return saveMidi(path, midi(p, host));
