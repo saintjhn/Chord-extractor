@@ -5,6 +5,7 @@
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include <iostream>
+#include "dr_wav.h"
 #include <shlobj.h>
 #include <windows.h>
 #undef NDEBUG
@@ -83,6 +84,24 @@ void exercise(HWND child, IComponent *component, const char *file, std::string m
         SendMessageW(child, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y));
         SendMessageW(child, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
     };
+    if (mode == "interrupt") {
+        Project saved;
+        saved.length = 30;
+        saved.chords = {{0,30,7,0,7,1}};
+        auto bytes = serialize(saved, full, false, 37, 0);
+        Memory state;
+        int32 length = int32(bytes.size());
+        state.write(&length, 4, nullptr);
+        state.write(bytes.data(), length, nullptr);
+        click(325, 30);
+        assert(component->setState(&state) == kResultOk);
+        for (int delay : {0, 500}) {
+            Sleep(delay);
+            Memory actual;
+            assert(component->getState(&actual) == kResultOk && actual.data == state.data);
+        }
+        return;
+    }
     if (!mode.empty()) {
         click(430, 30);
         if (mode == "hybrid" || mode == "fallback") click(430,30);
@@ -268,6 +287,19 @@ int main(int argc, char **argv) {
         else if(fx) exercise(child, component, argv[2], argc > 3 ? argv[3] : "");
         else if (argc > 1)
             exercise(child, component, argv[1], argc > 2 ? argv[2] : "");
+        else {
+            const auto file = "restore-" + std::to_string(GetCurrentProcessId()) + ".wav";
+            drwav wav{};
+            drwav_data_format fmt{drwav_container_riff, DR_WAVE_FORMAT_PCM, 1, 16000, 16};
+            assert(drwav_init_file_write(&wav, file.c_str(), &fmt, nullptr));
+            std::vector<short> samples(30 * 16000);
+            for (size_t i = 0; i < samples.size(); ++i)
+                samples[i] = short(8000 * std::sin(i * .12));
+            assert(drwav_write_pcm_frames(&wav, samples.size(), samples.data()) == samples.size());
+            assert(drwav_uninit(&wav) == DRWAV_SUCCESS);
+            exercise(child, component, file.c_str(), "interrupt");
+            assert(std::filesystem::remove(file));
+        }
         view->removed();
         DestroyWindow(parent);
         std::cout << "Attached editor" << std::endl;

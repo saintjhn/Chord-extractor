@@ -93,8 +93,13 @@ class PluginProcessor final : public SingleComponentEffect {
         if (!restore(data, p, path, high, vol, &requested))
             return kResultFalse;
         std::lock_guard guard(session.lock);
-        if (session.busy)
-            return kResultFalse;
+#ifdef CE_CAPTURE
+        if (session.recorder.pending) return kResultFalse;
+#endif
+        if (session.busy) {
+            session.cancel = true;
+            session.reloadPending = !path.empty();
+        }
         session.mode = 0;
         session.seek = 0;
         session.audio.reset();
@@ -108,7 +113,7 @@ class PluginProcessor final : public SingleComponentEffect {
         session.volume = vol;
         session.publish();
         session.revision++;
-        if (!path.empty())
+        if (!session.busy && !path.empty())
             session.launch(path, false, true);
         return kResultOk;
     }

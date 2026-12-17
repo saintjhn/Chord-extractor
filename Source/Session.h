@@ -35,12 +35,17 @@ struct Session {
     std::atomic<double> host{0}, position{0}, seek{-1};
     std::atomic<bool> cancel{false};
     std::thread worker;
+    bool reloadPending = false; // protected by lock
     int revision = 0;
     std::atomic<Playback *> current{nullptr};
     std::atomic<int> readers{0};
     std::vector<std::unique_ptr<Playback>> snapshots;
     ~Session() {
-        cancel = true;
+        {
+            std::lock_guard guard(lock);
+            reloadPending = false;
+            cancel = true;
+        }
         if (worker.joinable())
             worker.join();
     }
@@ -69,6 +74,7 @@ struct Session {
         busy = true;
         try {
             worker = std::thread([this, file, source, accurate, ai, fuseAI, analyse, recover, record]() mutable {
+                auto run = [&] {
                 try {
 #ifdef CE_CAPTURE
                     if(record)file=recorder.save(cancel);
@@ -141,10 +147,8 @@ struct Session {
                         if(recorder.interrupted)status="Capture interrupted - partial WAV";
                     }
 #endif
-                    busy = false;
                 } catch (...) {
                     std::lock_guard guard(lock);
-                    busy = false;
 #ifdef CE_CAPTURE
                     if(record){
                         recorder.stop();recorder.pending=false;
@@ -155,6 +159,21 @@ struct Session {
                     status = cancel    ? "Cancelled"
                              : recover ? "Source missing - MIDI available"
                                        : "Load or analysis failed";
+                }
+                };
+                for (;;) {
+                    run();
+                    std::lock_guard guard(lock);
+                    if (!reloadPending) {
+                        busy = false;
+                        break;
+                    }
+                    reloadPending = false;
+                    file = path;
+                    analyse = record = false;
+                    recover = true;
+                    cancel = false;
+                    status = "Loading...";
                 }
             });
         } catch (...) {
