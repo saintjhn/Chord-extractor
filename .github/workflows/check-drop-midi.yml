@@ -1,7 +1,7 @@
 name: Test Windows VST3
 on:
   push:
-    branches: [main, "release/**"]
+    branches: [main, "release/**", "fix/0.7.2-beta3"]
 permissions:
   contents: read
 jobs:
@@ -22,6 +22,17 @@ jobs:
         working-directory: build/Release
       - run: node Tests/midi-converter.cjs
       - run: cmake --install build --config Release --prefix dist
+      - name: Check staged binaries and simulate installer paths
+        run: python Tests/check_install.py dist build/install_manifest.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neural-smoke
+          if-no-files-found: error
+          retention-days: 1
+          path: |
+            build/Release/neural_test.exe
+            ort/onnxruntime-win-x64-1.22.1/lib/onnxruntime.dll
+            ort/onnxruntime-win-x64-1.22.1/lib/onnxruntime_providers_shared.dll
       - uses: actions/upload-artifact@v4
         with:
           name: ChordExtractor-Windows-x64-test
@@ -30,3 +41,18 @@ jobs:
             Licenses/
             README.md
             Tools/MIDI.html
+
+  neural:
+    needs: verify
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: neural-smoke
+      - name: Verify Basic Pitch on synthetic A4 and cancellation
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://raw.githubusercontent.com/spotify/basic-pitch/v0.4.0/basic_pitch/saved_models/icassp_2022/nmp.onnx -OutFile nmp.onnx
+          if ((Get-FileHash nmp.onnx).Hash -ne '2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec') { throw 'Unexpected Basic Pitch model' }
+          ./build/Release/neural_test.exe ./ort/onnxruntime-win-x64-1.22.1/lib/onnxruntime.dll ./nmp.onnx
