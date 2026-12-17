@@ -2,7 +2,11 @@
 
 **Convierte la progresión de acordes de una canción en MIDI editable.** Este instrumento VST3 para Windows x64 analiza archivos MP3 y WAV en tu equipo. Estima el tempo, la tonalidad, los cambios de acorde y las notas de bajo. Puedes escuchar la propuesta, corregirla en el piano roll y exportarla a otro instrumento.
 
-## 0.7.1-beta.2 para Windows x64
+## 0.7.2-beta.3 para Windows x64
+
+Esta beta conserva las pausas verificadas en Fast y High Accuracy y recupera ataques finales del bajo en Hybrid. En AI Notes, unir bloques hace sonar todas sus notas durante el intervalo completo.
+
+La exportación protege el MIDI anterior si falla la escritura. Los arrastres cancelados se limpian al momento y los aceptados caducan a las 24 horas, con limpieza en el siguiente arrastre. Restaurar un proyecto cancela el análisis anterior. Las capturas interrumpidas recuperables se guardan como `.partial.wav`.
 
 Hybrid también compensa una desviación global de afinación cuando el audio aporta evidencia consistente. [Datos recopilados y alcance de la evaluación](Tests/Collected-data.md).
 
@@ -120,7 +124,7 @@ Una pista seleccionada genera MIDI tipo 0. Varias pistas generan tipo 1 con pist
 
 Abre `Tools/MIDI.html` en tu navegador, selecciona el archivo original y descarga la copia de tipo 0. El conversor admite los mensajes que genera Chord Extractor a 480 PPQ. Si encuentra cero notas, hay que volver a analizar o cambiar el rango. El archivo se procesa localmente.
 
-## Descargas · v0.7.1-beta.2
+## Descargas · v0.7.2-beta.3
 
 | Archivo | Uso |
 | --- | --- |
@@ -178,7 +182,7 @@ Descarga [ONNX Runtime CPU 1.22.1 x64](https://github.com/microsoft/onnxruntime/
     ctest --test-dir build -C Release --output-on-failure
     cmake --install build --config Release --prefix dist
 
-Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.7.1-beta.2 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
+Para crear el instalador usa NSIS 3.11 con soporte amd64 y ejecuta makensis installer.nsi tras instalar en dist. La cabecera de la API C está en vendor/ort. El binario de la versión 0.7.2-beta.3 de prueba se compiló con MinGW-w64 para Windows x64 y se comprobó con un anfitrión de prueba bajo Wine.
 
 ## Arquitectura y límites
 

@@ -1,3 +1,7 @@
+# 0.7.2-beta.3 · Estabilidad
+
+En una copia del proyecto, prueba dos acordes separados por silencio y una nota de bajo al final. Comprueba el MIDI exportado con Grid Off. En AI Notes une dos bloques y verifica que todas las notas suenan juntas. Prueba también cancelar un arrastre, reabrir el proyecto y recuperar una captura parcial de FX.
+
 # 0.7.0-beta.1 · prueba en FL Studio
 
 En Channel Rack, analiza un fragmento con High Accuracy y Hybrid. En Mixer, enruta primero la fuente al insert de Chord Extractor FX y comprueba que recibe señal. Guarda y vuelve a abrir el proyecto. Compara audio y MIDI al principio y al final, con Grid Off y 0 ms. Anota cualquier corte, nota extra o desplazamiento con su segundo exacto.
