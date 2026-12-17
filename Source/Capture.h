@@ -70,14 +70,22 @@ struct Recorder {
         auto folder = std::filesystem::path(base) / "ChordExtractor" / "Captures";
         std::filesystem::create_directories(folder);
         auto file = folder / (std::wstring(id) + L".wav");
+        struct PendingFile {
+            const std::filesystem::path &path;
+            bool committed = false;
+            ~PendingFile() {
+                std::error_code error;
+                if (!committed) std::filesystem::remove(path, error);
+            }
+        } pendingFile{file};
         drwav wav{};
         drwav_data_format fmt{drwav_container_riff, DR_WAVE_FORMAT_IEEE_FLOAT, 2, rate.load(), 32};
         if (!drwav_init_file_write_w(&wav, file.c_str(), &fmt, nullptr))
             throw std::runtime_error("Capture open");
         bool ok = true;
         for (;;) {
-            if (cancel)
-                running = false;
+            if (cancel && running.exchange(false))
+                interrupted = true;
             bool finished = !running && !writers;
             unsigned pos = tail.load(), n = std::min(head.load() - pos, capacity - pos % capacity);
             if (n) {
@@ -93,6 +101,25 @@ struct Recorder {
         }
         if (drwav_uninit(&wav) != DRWAV_SUCCESS || !ok)
             throw std::runtime_error("Capture write");
+        // Buffered writes can fail at close. Check both the header and the payload.
+        drwav check{};
+        if (!drwav_init_file_w(&check, file.c_str(), nullptr))
+            throw std::runtime_error("Capture unreadable");
+        const auto frames = tail.load();
+        const auto required = check.dataChunkDataPos + 8ull * frames;
+        const bool valid = frames && check.totalPCMFrameCount == frames &&
+                           check.sampleRate == rate.load() && check.channels == 2;
+        drwav_uninit(&check);
+        if (!valid || std::filesystem::file_size(file) < required)
+            throw std::runtime_error("Capture incomplete");
+        if (interrupted) {
+            auto partial = file;
+            partial.replace_extension(L".partial.wav");
+            std::filesystem::rename(file, partial);
+            pendingFile.committed = true;
+            return partial;
+        }
+        pendingFile.committed = true;
         return file;
     }
 };

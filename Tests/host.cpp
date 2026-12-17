@@ -10,6 +10,7 @@
 #include <windows.h>
 #undef NDEBUG
 #include <cassert>
+#include "CaptureFailures.h"
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 struct Memory final : IBStream {
@@ -232,6 +233,7 @@ void testCapture(HWND child,IComponent *component) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 1) testCaptureFailures();
     bool fx=argc>1 && std::string(argv[1])=="--fx";
     auto lib = LoadLibraryW(fx?L"Chord Extractor FX.vst3":L"Chord Extractor.vst3");
     if (!lib) {
